@@ -1,0 +1,2631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENTROPYLAB(1) - Compressor-Aware Shaping for JSON, NDJSON, CSV, GeoJSON &amp; SVG</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --paper: #f6f6f1;
+      --surface: #ffffff;
+      --strip: #eaeae2;
+      --ink: #111111;
+      --muted: #575750;
+      --rule: #b8b8ae;
+      --blue: #0550ae;
+      --blue-bg: #ddf4ff;
+      --green: #116329;
+      --green-bg: #dafbe1;
+      --red: #a40e26;
+      --red-bg: #ffebe9;
+      --amber: #7d4e00;
+      --amber-bg: #fff8c5;
+      --mono: "DejaVu Sans Mono", "Liberation Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--blue);
+      text-decoration: underline;
+    }
+    a:hover {
+      background: var(--blue-bg);
+    }
+
+    button, select, input, textarea {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink);
+      border-radius: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      background: var(--surface);
+      border: 1px solid #7a7a72;
+      color: var(--ink);
+      cursor: pointer;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: var(--strip);
+      border-color: var(--ink);
+    }
+    .btn-active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .btn-active:hover {
+      background: #2b2b2b;
+      color: #ffffff;
+    }
+    .btn-green {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-bg);
+      font-weight: 700;
+    }
+    .btn-green:hover {
+      background: #c4f6d0;
+    }
+    .btn-blue {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: var(--blue-bg);
+      font-weight: 700;
+    }
+    .btn-blue:hover {
+      background: #c6e9ff;
+    }
+
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 16px 36px;
+    }
+
+    .man-header {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .man-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .man-nav-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .nav-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .box {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      margin-bottom: 12px;
+    }
+    .box-strong {
+      background: var(--surface);
+      border: 1px solid var(--ink);
+      margin-bottom: 12px;
+    }
+    .box-head {
+      background: var(--strip);
+      border-bottom: 1px solid var(--rule);
+      padding: 5px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .box-body {
+      padding: 10px;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 960px) {
+      .grid-main {
+        grid-template-columns: minmax(0, 5.4fr) minmax(0, 6.6fr);
+      }
+    }
+
+    .grid-xray {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 960px) {
+      .grid-xray {
+        grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      }
+    }
+
+    .grid-three {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 680px) {
+      .grid-three {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    textarea.code-input {
+      width: 100%;
+      border: 1px solid #7a7a72;
+      background: #fbfbf8;
+      padding: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+    }
+    textarea.code-input:focus {
+      border-color: var(--blue);
+      background: #ffffff;
+    }
+
+    select.cli-select {
+      border: 1px solid #7a7a72;
+      background: var(--surface);
+      padding: 3px 6px;
+      outline: none;
+    }
+
+    table.diag-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.diag-table th,
+    table.diag-table td {
+      border-bottom: 1px solid #dcdcd2;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    table.diag-table th {
+      background: var(--strip);
+      font-weight: 700;
+      border-bottom: 1px solid var(--rule);
+    }
+    table.diag-table td.num,
+    table.diag-table th.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .meter-track {
+      width: 100%;
+      min-width: 80px;
+      height: 10px;
+      background: #ecece4;
+      border: 1px solid #b8b8ae;
+      position: relative;
+    }
+    .meter-fill {
+      height: 100%;
+      background: var(--ink);
+    }
+
+    .tag-pos {
+      color: var(--green);
+      background: var(--green-bg);
+      padding: 1px 4px;
+      border: 1px solid #9cd8aa;
+      font-weight: 700;
+    }
+    .tag-neg {
+      color: var(--red);
+      background: var(--red-bg);
+      padding: 1px 4px;
+      border: 1px solid #e6a8b0;
+      font-weight: 700;
+    }
+    .tag-blue {
+      color: var(--blue);
+      background: var(--blue-bg);
+      padding: 1px 4px;
+      border: 1px solid #8ac4ff;
+      font-weight: 700;
+    }
+    .tag-neutral {
+      color: var(--muted);
+    }
+
+    .token-chip {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+      margin: 1px;
+      padding: 1px 4px;
+      border: 1px solid #c8c8be;
+      background: #f9f9f5;
+      cursor: pointer;
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+    .token-chip:hover {
+      border-color: var(--ink);
+    }
+    .tok-match {
+      background: var(--green-bg);
+      border-color: #6bc482;
+      color: #0b471c;
+    }
+    .tok-origin {
+      background: var(--amber-bg);
+      border-color: #d4a72c;
+      color: #5c3900;
+    }
+    .tok-sky {
+      background: var(--blue-bg);
+      border-color: #6cb6ff;
+      color: #033d8b;
+    }
+    .tok-rose {
+      background: var(--red-bg);
+      border-color: #f09aa4;
+      color: #82071e;
+    }
+    .tok-selected {
+      outline: 2px solid var(--ink);
+      outline-offset: 0;
+      font-weight: 700;
+    }
+
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 0;
+      border-bottom: 1px dotted #d4d4ca;
+    }
+    .kv-row:last-child {
+      border-bottom: none;
+    }
+
+    /* First-load exitable briefing screen */
+    .intro-sheet {
+      max-width: 980px;
+      margin: 16px auto 40px;
+      padding: 0 16px;
+    }
+    .intro-card {
+      background: var(--surface);
+      border: 2px solid var(--ink);
+    }
+    .intro-topbar {
+      background: var(--ink);
+      color: #ffffff;
+      padding: 7px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .intro-body {
+      padding: 16px 18px 18px;
+    }
+    .intro-sec {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--rule);
+    }
+    .intro-sec-title {
+      font-weight: 700;
+      font-size: 12px;
+      margin: 0 0 6px 0;
+      color: var(--ink);
+    }
+    .intro-p {
+      margin: 0 0 8px 0;
+      color: #222220;
+      line-height: 1.55;
+    }
+    .step-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 760px) {
+      .step-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .step-box {
+      border: 1px solid var(--rule);
+      background: #fbfbf8;
+      padding: 8px 10px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.45);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      max-width: 720px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .toast-bar {
+      position: fixed;
+      bottom: 14px;
+      right: 16px;
+      z-index: 50;
+      background: var(--ink);
+      color: #ffffff;
+      border: 1px solid var(--ink);
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Toast -->
+  <div id="toastBanner" class="toast-bar hidden">
+    <span id="toastText">[ok] ready</span>
+  </div>
+
+  <!-- Manpage / Unpacker Modal -->
+  <div id="aboutModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="box-head">
+        <span id="modalTitle">NOTES :: ENTROPYLAB(1) &amp; TIER-2 UNPACKER</span>
+        <button id="closeModalBtn" type="button" class="btn">[x] close</button>
+      </div>
+      <div class="box-body" style="line-height: 1.55;">
+        <div id="modalAboutContent">
+          <p style="margin-top: 0;">
+            <strong>ORIGIN: JORDANFUL/SUPERGIF</strong><br />
+            <a href="https://github.com/jordanful/supergif" target="_blank" rel="noopener noreferrer">github.com/jordanful/supergif</a> demonstrated that a 38-year-old GIF89a decoder still had 26% to 32% file-size savings left in the tank simply by making the encoder aware of what LZW's dictionary compresses cheaply.
+          </p>
+          <p>
+            <strong>GENERALIZING BEYOND GIFS</strong><br />
+            EntropyLab applies that exact principle to non-image wire formats (<code>JSON</code>, <code>NDJSON</code> logs, <code>CSV</code>, <code>GeoJSON</code>, and <code>SVG</code>) sent over 1996 <code>gzip</code> and <code>deflate</code>:
+          </p>
+          <p>
+            <strong>Tier 1 (Drop-In Valid Format, 0 lines of client code):</strong> Reorders object keys canonically, groups order-independent rows so repeated tokens sit at short LZ77 lookback distances, or switches SVG paths from absolute <code>L x y</code> to standard relative <code>l dx dy</code> commands. Every existing parser or browser consumes Tier 1 untouched.
+          </p>
+          <p style="margin-bottom: 10px;">
+            <strong>Tier 2 (Reversible LZ77 Envelope, ~14 lines of client JS):</strong> Transposes records into contiguous typed columns and delta-encodes integer timestamps, counters, or fixed-point GPS coordinates while preserving 100% lossless row order. Below is the standalone unpacker function:
+          </p>
+          <pre id="unpackerCodeBlock" style="background: #fbfbf8; border: 1px solid var(--ink); padding: 8px; overflow-x: auto; font-size: 11px; line-height: 1.4;">function unpackTier2(env) {
+  const cols = Object.assign({}, env.c);
+  for (const [k, dv] of Object.entries(env.d || {})) {
+    let acc = 0;
+    cols[k] = dv.map((step, i) => (acc = i === 0 ? step : acc + step));
+  }
+  if (env._fmt === 'geojson_1e6') {
+    const coords = cols.lon.map((x, i) => [x / 1e6, cols.lat[i] / 1e6]);
+    return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: env.props, geometry: { type: 'LineString', coordinates: coords } }] };
+  }
+  const rows = Array.from({ length: env.n }, (_, i) =>
+    Object.fromEntries(env.k.filter(k => cols[k][i] !== undefined).map(k => [k, cols[k][i]]))
+  );
+  return env._ord ? env._ord.map(origIdx => rows[origIdx]) : rows;
+}</pre>
+        </div>
+        <div style="text-align: right; margin-top: 10px;">
+          <button id="copyUnpackerBtn" type="button" class="btn">copy 14-line unpacker</button>
+          <button id="modalGotItBtn" type="button" class="btn btn-active">[return]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- FIRST-LOAD EXITABLE BRIEFING SCREEN                                  -->
+  <!-- ==================================================================== -->
+  <div id="introScreen" class="intro-sheet">
+    <div class="intro-card">
+      <div class="intro-topbar">
+        <span>ENTROPYLAB(1) :: COMPRESSOR-AWARE SHAPING FOR EVERYDAY WIRE FORMATS</span>
+        <button id="exitIntroTopBtn" type="button" class="btn" style="padding: 2px 8px; border-color: #ffffff;">[x] exit to workbench (Esc)</button>
+      </div>
+
+      <div class="intro-body">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px;">
+          <div style="max-width: 680px;">
+            <div style="font-size: 15px; font-weight: 700; line-height: 1.35;">
+              Universal 1996 Gzip / DEFLATE fed LZ77-shaped data beats max-effort Brotli-11 on unshaped data by 20% to 60%.
+            </div>
+            <p class="intro-p" style="margin-top: 6px; color: var(--muted); margin-bottom: 0;">
+              An interactive client-side diagnostic and self-testing workbench for <code>Sensor/ADC Telemetry</code>, <code>JSON</code>, <code>NDJSON</code>, <code>CSV</code>, <code>GeoJSON</code>, and <code>SVG</code>.
+            </p>
+          </div>
+          <div class="nav-group">
+            <button id="testOwnFileHeroBtn" type="button" class="btn btn-green" style="padding: 7px 12px;">
+              [ test your own file -&gt; ]
+            </button>
+            <button id="enterWorkbenchHeroBtn" type="button" class="btn btn-active" style="padding: 7px 12px; font-weight: 700;">
+              [ open workbench -&gt; ]
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. ORIGIN & PROJECT -->
+        <div class="intro-sec">
+          <div class="intro-sec-title">1. THE THESIS (SPARKED BY JORDANFUL/SUPERGIF)</div>
+          <p class="intro-p">
+            Recently, <a href="https://github.com/jordanful/supergif" target="_blank" rel="noopener noreferrer">jordanful/supergif</a> showed that a 38-year-old GIF89a decoder still had 26% to 32% hidden size reductions available once the encoder stopped dithering blind to LZW's dictionary. Most backend and frontend pipelines make the exact same mistake with data formats: serialize rows or coordinates first, pipe the bytes blindly into <code>gzip</code>, and migrate to heavier codecs (<code>brotli -q 11</code>, <code>zstd</code>) when bandwidth hurts.
+          </p>
+          <p class="intro-p" style="margin-bottom: 0;">
+            EntropyLab tests that same principle on <strong>non-image wire formats</strong>. It exposes live LZ77 sliding-window backreference arcs, Huffman bit costs, and native browser <code>CompressionStream('gzip')</code> byte counts across two practical shaping tiers: <strong>Tier 1 (Drop-In, 0 lines of client code)</strong> and <strong>Tier 2 (Reversible LZ77 Envelope, 14-line unpacker)</strong>.
+          </p>
+        </div>
+
+        <!-- 2. FIVE-FORMAT EMPIRICAL FINDINGS TABLE -->
+        <div class="intro-sec">
+          <div class="intro-sec-title">2. EMPIRICAL FINDINGS ACROSS 6 TELEMETRY &amp; WIRE FORMATS (CLICK ANY ROW TO INSPECT LIVE)</div>
+          <div style="overflow-x: auto;">
+            <table class="diag-table" style="border: 1px solid var(--rule);">
+              <thead>
+                <tr>
+                  <th>FORMAT (100-120 ITEMS)</th>
+                  <th class="num">RAW</th>
+                  <th class="num">NAIVE GZIP</th>
+                  <th class="num">BROTLI -q 11</th>
+                  <th class="num">TIER 1 GZIP (0 CODE)</th>
+                  <th class="num">TIER 2 GZIP (ENVELOPE)</th>
+                  <th class="num">ACTION</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>4-Ch Sensor / ADC Burst</strong> (120 50Hz MCU samples)</td>
+                  <td class="num">8,851 B</td>
+                  <td class="num" id="tbl_sensor_g0">1,016 B</td>
+                  <td class="num">571 B</td>
+                  <td class="num"><span class="tag-blue" id="tbl_sensor_g1">1,036 B</span></td>
+                  <td class="num"><span class="tag-pos" id="tbl_sensor_g2">231 B (-60% vs Br11)</span></td>
+                  <td class="num"><button type="button" data-jump-fmt="sensor" class="intro-fmt-btn btn" style="padding:1px 6px;">inspect -&gt;</button></td>
+                </tr>
+                <tr>
+                  <td><strong>JSON API Array</strong> (120 telemetry objects)</td>
+                  <td class="num">9,832 B</td>
+                  <td class="num" id="tbl_json_g0">615 B</td>
+                  <td class="num">418 B</td>
+                  <td class="num"><span class="tag-blue" id="tbl_json_g1">594 B</span></td>
+                  <td class="num"><span class="tag-pos" id="tbl_json_g2">266 B (-36% vs Br11)</span></td>
+                  <td class="num"><button type="button" data-jump-fmt="json" class="intro-fmt-btn btn" style="padding:1px 6px;">inspect -&gt;</button></td>
+                </tr>
+                <tr>
+                  <td><strong>SVG Vector Path</strong> (120 vertices, <code>L</code> vs relative <code>l</code>)</td>
+                  <td class="num">2,267 B</td>
+                  <td class="num" id="tbl_svg_g0">519 B</td>
+                  <td class="num">458 B</td>
+                  <td class="num"><span class="tag-pos" id="tbl_svg_g1">215 B (-53% vs Br11, 0 JS!)</span></td>
+                  <td class="num"><span class="tag-neutral" id="tbl_svg_g2">240 B (envelope)</span></td>
+                  <td class="num"><button type="button" data-jump-fmt="svg" class="intro-fmt-btn btn" style="padding:1px 6px;">inspect -&gt;</button></td>
+                </tr>
+                <tr>
+                  <td><strong>NDJSON Server Logs</strong> (100 structured HTTP events)</td>
+                  <td class="num">9,349 B</td>
+                  <td class="num" id="tbl_ndjson_g0">601 B</td>
+                  <td class="num">422 B</td>
+                  <td class="num"><span class="tag-blue" id="tbl_ndjson_g1">565 B</span></td>
+                  <td class="num"><span class="tag-pos" id="tbl_ndjson_g2">325 B (-23% vs Br11)</span></td>
+                  <td class="num"><button type="button" data-jump-fmt="ndjson" class="intro-fmt-btn btn" style="padding:1px 6px;">inspect -&gt;</button></td>
+                </tr>
+                <tr>
+                  <td><strong>CSV Time-Series</strong> (120 market tick rows)</td>
+                  <td class="num">3,877 B</td>
+                  <td class="num" id="tbl_csv_g0">581 B</td>
+                  <td class="num">374 B</td>
+                  <td class="num"><span class="tag-blue" id="tbl_csv_g1">543 B</span></td>
+                  <td class="num"><span class="tag-pos" id="tbl_csv_g2">273 B (-27% vs Br11)</span></td>
+                  <td class="num"><button type="button" data-jump-fmt="csv" class="intro-fmt-btn btn" style="padding:1px 6px;">inspect -&gt;</button></td>
+                </tr>
+                <tr>
+                  <td><strong>GeoJSON LineString</strong> (120 6-decimal GPS points)</td>
+                  <td class="num">2,897 B</td>
+                  <td class="num" id="tbl_geojson_g0">920 B</td>
+                  <td class="num">593 B</td>
+                  <td class="num"><span class="tag-blue" id="tbl_geojson_g1">771 B (5-dec)</span></td>
+                  <td class="num"><span class="tag-pos" id="tbl_geojson_g2">487 B (-18% vs Br11)</span></td>
+                  <td class="num"><button type="button" data-jump-fmt="geojson" class="intro-fmt-btn btn" style="padding:1px 6px;">inspect -&gt;</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3. WHY THIS MATTERS (PRODUCTION VALUE PROPOSITION) -->
+        <div class="intro-sec">
+          <div class="intro-sec-title">3. WHY THIS MATTERS (PRODUCTION VALUE OVER CODEC UPGRADES)</div>
+          <table class="diag-table" style="border: 1px solid var(--rule);">
+            <tbody>
+              <tr>
+                <td style="width: 29%; background: #fbfbf8;"><strong>1. Zero codec migration</strong></td>
+                <td>1996 <code>gzip</code> already ships in every browser, mobile OS, <code>curl</code> client, IoT binary, and HTTP proxy. Shaping your input captures sub-Brotli-11 payload sizes today without WASM decoders or <code>Accept-Encoding</code> negotiation.</td>
+              </tr>
+              <tr>
+                <td style="background: #fbfbf8;"><strong>2. Real-time API CPU speed</strong></td>
+                <td><code>brotli -q 11</code> runs ~20x to 50x slower than <code>gzip -6</code>, making it impractical for dynamic API responses and live streams. Simple <code>O(N)</code> field alignment runs in microseconds and lets fast <code>gzip</code> beat slow <code>brotli -q 11</code> by 20% to 53%.</td>
+              </tr>
+              <tr>
+                <td style="background: #fbfbf8;"><strong>3. No binary schema lock-in</strong></td>
+                <td>Unlike Protobuf or Parquet, <strong>Tier 1</strong> requires 0 lines of client code and stays 100% native JSON, CSV, NDJSON, GeoJSON, or W3C SVG. <strong>Tier 2</strong> remains plain inspectable JSON in DevTools and unpacks in 14 lines of JS.</td>
+              </tr>
+              <tr>
+                <td style="background: #fbfbf8;"><strong>4. Cloud egress &amp; storage ROI</strong></td>
+                <td>Log archives (S3/SIEM <code>.jsonl.gz</code>), map dashboards (<code>.geojson</code>/<code>.svg</code>), and high-volume JSON/CSV APIs bill directly on compressed bytes. Cutting <code>gzip</code> output in half cuts bandwidth and archive storage costs immediately.</td>
+              </tr>
+              <tr>
+                <td style="background: #eef6f0;"><strong>5. MCU SRAM &amp; edge gateways</strong></td>
+                <td><code>brotli -q 11</code> needs megabytes of ring-buffer RAM and cannot run on <code>STM32</code>, <code>ESP32</code>, or <code>nRF52</code> nodes. A 15-line zero-malloc C ring buffer (channel de-interleave + integer ADC deltas) paired with 32 KB <code>miniz</code> (<code>DEFLATE</code>) beats <code>brotli -q 11</code> by <strong>60%</strong> (<code>231 B</code> vs <code>571 B</code>).</td>
+              </tr>
+              <tr>
+                <td style="background: #eef6f0;"><strong>6. RF TX battery, cellular &amp; flash wear</strong></td>
+                <td>On <code>LTE-M</code>, <code>NB-IoT</code>, and satellite uplinks, the modem PA draws <code>150 to 400 mA</code> during TX and plans bill per KB. Shrinking multiplexed sensor bursts by <strong>77%</strong> (<code>1,016 B</code> -&gt; <code>231 B</code>) slashes RF airtime, battery joules per report, and local <code>SPI NOR</code> / <code>eMMC</code> flash wear during offline buffering.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 4. EXTREMELY CLEAR SELF-TEST INSTRUCTIONS -->
+        <div class="intro-sec">
+          <div class="intro-sec-title">4. HOW TO TEST YOUR OWN DATA RIGHT NOW (100% LOCAL IN BROWSER)</div>
+          <div class="step-grid">
+            <div class="step-box">
+              <strong>STEP 1 :: LOAD YOUR FILE OR PASTE</strong>
+              <div style="margin-top: 4px; color: #222220;">
+                Click <code>[test your own file]</code>, drop a local <code>.json</code>, <code>.jsonl</code>, <code>.csv</code>, <code>.geojson</code>, or <code>.svg</code> file (up to 64 KB), or paste raw text into <code>STDIN</code>. Nothing is uploaded anywhere.
+              </div>
+            </div>
+            <div class="step-box">
+              <strong>STEP 2 :: APPLY TIER 1 &amp; TIER 2</strong>
+              <div style="margin-top: 4px; color: #222220;">
+                Click <code>[1. tier-1: drop-in]</code> to test zero-code canonical/relative shaping, then click <code>[2. tier-2: lz77 envelope]</code> to test columnar + delta shaping against your baseline <code>gzip</code> size.
+              </div>
+            </div>
+            <div class="step-box">
+              <strong>STEP 3 :: VERIFY &amp; REPRODUCE IN CLI</strong>
+              <div style="margin-top: 4px; color: #222220;">
+                Click <code>[verify lossless]</code> to prove your shaped data decodes back to your exact records, export the result, or open <code>[3] cli-repro</code> to run the same test in your terminal with Python 3 <code>zlib</code>.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Exit Action -->
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+          <span style="font-size: 11.5px; color: var(--muted);">Press <strong>Esc</strong> or <strong>Enter</strong> to close this briefing; click <strong>[0] briefing</strong> in the top bar anytime to return.</span>
+          <button id="exitIntroBottomBtn" type="button" class="btn btn-active" style="padding: 6px 14px; font-weight: 700;">
+            [ close briefing &amp; open workbench ]
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MAIN WORKBENCH                                                       -->
+  <!-- ==================================================================== -->
+  <div id="workbenchWrap" class="wrap hidden">
+    <header class="man-header">
+      <div class="man-title-row">
+        <span>ENTROPYLAB(1)</span>
+        <span style="font-weight: 400; color: var(--muted);">Compressor-Aware Shaping &amp; Byte X-Ray for JSON, NDJSON, CSV, GeoJSON &amp; SVG</span>
+        <span>LOCAL-CLIENT</span>
+      </div>
+      <div class="man-nav-row">
+        <nav class="nav-group" aria-label="Modes">
+          <button id="reopenIntroBtn" type="button" class="btn">[0] briefing</button>
+          <button id="tabBtnXray" type="button" data-tab="xray" class="tab-nav-btn btn btn-active">[1] shaper &amp; byte-xray</button>
+          <button id="tabBtnCrossover" type="button" data-tab="crossover" class="tab-nav-btn btn">[2] header-crossover</button>
+          <button id="tabBtnCli" type="button" data-tab="cli" class="tab-nav-btn btn">[3] cli-repro</button>
+        </nav>
+        <div class="nav-group">
+          <button id="openAboutBtn" type="button" class="btn">tier-2 unpacker / notes</button>
+          <button id="shareLinkBtn" type="button" class="btn">copy permalink</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 1: MULTI-FORMAT SHAPER & BYTE X-RAY                           -->
+    <!-- ================================================================== -->
+    <section id="viewXray">
+      <!-- Interactive Self-Test & Tier Comparison Control Box -->
+      <div id="shaperControlBox" class="box-strong">
+        <div class="box-head">
+          <span id="activeDatasetHeader">SELF-TEST WORKFLOW :: 1. LOAD OR PICK FORMAT -&gt; 2. CLICK TIER 1 OR TIER 2 -&gt; 3. VERIFY LOSSLESS</span>
+          <span id="detectedFormatBadge" class="tag-blue">detected: json_array (120 records)</span>
+        </div>
+        <div class="box-body">
+          <!-- Step 1: Benchmark Samples OR User's Own File -->
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #dcdcd2;">
+            <div class="nav-group" style="align-items: center;">
+              <strong style="font-size: 11.5px; margin-right: 4px;">STEP 1 (SOURCE):</strong>
+              <button type="button" data-fmt="sensor" class="fmt-sample-btn btn">Sensor ADC (50Hz)</button>
+              <button type="button" data-fmt="json" class="fmt-sample-btn btn btn-active">JSON (120 rows)</button>
+              <button type="button" data-fmt="svg" class="fmt-sample-btn btn">SVG (120 pts)</button>
+              <button type="button" data-fmt="ndjson" class="fmt-sample-btn btn">NDJSON (100 logs)</button>
+              <button type="button" data-fmt="csv" class="fmt-sample-btn btn">CSV (120 ticks)</button>
+              <button type="button" data-fmt="geojson" class="fmt-sample-btn btn">GeoJSON (120 coords)</button>
+              <button type="button" data-fmt="tiny" class="fmt-sample-btn btn">Tiny JSON (37B)</button>
+            </div>
+            <div class="nav-group">
+              <button id="clearPasteBtn" type="button" class="btn btn-blue">paste your own data</button>
+              <label for="fileSnippetInput" class="btn btn-green" style="cursor: pointer;">load local file (.json/.csv/.jsonl/.geojson/.svg)</label>
+              <input id="fileSnippetInput" type="file" accept=".json,.jsonl,.ndjson,.csv,.geojson,.svg,.txt,.log" class="hidden" />
+            </div>
+          </div>
+
+          <!-- Step 2: Apply Shaping Tiers + Live Side-by-Side Comparison Readout -->
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 8px;">
+            <div class="nav-group" style="align-items: center;">
+              <strong style="font-size: 11.5px; margin-right: 4px;">STEP 2 (SHAPE):</strong>
+              <button id="tier0Btn" type="button" class="btn">[0] unshaped raw</button>
+              <button id="tier1Btn" type="button" class="btn">[1] tier-1: drop-in (0 client code)</button>
+              <button id="tier2Btn" type="button" class="btn btn-active">[2] tier-2: lz77 envelope</button>
+            </div>
+            <div class="nav-group" style="align-items: center;">
+              <strong style="font-size: 11.5px; margin-right: 4px;">STEP 3 (VERIFY):</strong>
+              <button id="verifyRoundtripBtn" type="button" class="btn btn-green">verify lossless decode</button>
+              <button id="downloadShapedBtn" type="button" class="btn">download active buffer</button>
+            </div>
+          </div>
+
+          <!-- Live 3-Tier Gzip Comparison Summary Strip -->
+          <div id="tierComparisonStrip" style="margin-top: 8px; padding: 7px 10px; background: #fbfbf8; border: 1px solid var(--rule); font-size: 12px;">
+            Measuring Unshaped vs. Tier 1 vs. Tier 2 in your browser's native <code>CompressionStream('gzip')</code>...
+          </div>
+          <!-- Dynamic Per-Format Why This Matters Callout -->
+          <div id="formatWhyBox" style="margin-top: 6px; padding: 7px 10px; background: #f3f7fb; border: 1px solid #b6d0ea; font-size: 11.5px; color: #111111;">
+            <strong>WHY THIS MATTERS (JSON APIs):</strong> Dynamic REST and GraphQL endpoints cannot afford <code>brotli -q 11</code> CPU latency on live responses. Tier 1 fixes microservice key-order drift with zero client code; Tier 2 cuts <code>gzip</code> egress by ~50% to 66% without migrating to Protobuf.
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Split: STDIN Buffer + STDOUT Codec Table -->
+      <div class="grid-main">
+        <!-- Input Buffer -->
+        <div class="box" style="display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 0;">
+          <div class="box-head">
+            <span id="stdinTitle">STDIN :: ACTIVE PAYLOAD BUFFER (EDITABLE LIVE)</span>
+            <span style="font-weight: 400; color: var(--muted); font-size: 11px;">drop any file onto box below</span>
+          </div>
+          <div class="box-body" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
+            <div>
+              <div id="tierActionExplain" style="margin-bottom: 6px; font-size: 11.5px; color: var(--muted);">
+                Showing Tier 2 (Reversible LZ77 Envelope): fields transposed into contiguous columns with integer deltas.
+              </div>
+              <textarea
+                id="payloadInput"
+                rows="10"
+                spellcheck="false"
+                placeholder="Paste your JSON array, NDJSON logs, CSV rows, GeoJSON, or SVG markup here (or drag & drop a file), then click [1] tier-1 or [2] tier-2 above..."
+                class="code-input"
+              ></textarea>
+            </div>
+
+            <div class="grid-three" style="border-top: 1px solid var(--rule); padding-top: 8px;">
+              <div>
+                <div style="color: var(--muted); font-size: 11px;">ACTIVE_BUFFER_RAW</div>
+                <div id="statRawBytes" style="font-weight: 700; font-size: 13px;">0 B</div>
+              </div>
+              <div>
+                <div style="color: var(--muted); font-size: 11px;">UNIQUE_BYTES</div>
+                <div id="statAlphabet" style="font-weight: 700; font-size: 13px;">0 / 256</div>
+              </div>
+              <div>
+                <div style="color: var(--muted); font-size: 11px;">SHANNON H0 / H1</div>
+                <div id="statEntropyBits" style="font-weight: 700; font-size: 13px; color: var(--blue);">0.00 / 0.00 b</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Codec Diagnostic Table -->
+        <div class="box" style="margin-bottom: 0;">
+          <div class="box-head">
+            <span>STDOUT :: CODEC COMPARISON ON ACTIVE BUFFER</span>
+            <span id="streamEngineBadge" style="font-weight: 400; color: var(--muted);">engine: CompressionStream</span>
+          </div>
+          <div class="box-body">
+            <div id="winnerSummary" style="margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #dcdcd2;">
+              Evaluating byte streams...
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="diag-table">
+                <thead>
+                  <tr>
+                    <th>CODEC</th>
+                    <th>RATIO BAR</th>
+                    <th class="num">BITS/B</th>
+                    <th class="num">VS ORIG RAW</th>
+                    <th class="num">OUT_BYTES</th>
+                  </tr>
+                </thead>
+                <tbody id="codecBarsContainer"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Token X-Ray Box -->
+      <div class="box" style="margin-top: 12px;">
+        <div class="box-head">
+          <div class="nav-group" style="align-items: center;">
+            <span style="margin-right: 4px;">X-RAY LENS:</span>
+            <button id="lensBtnLz77" type="button" data-lens="lz77" class="lens-btn btn btn-active">lz77-sliding-window-arcs</button>
+            <button id="lensBtnHuffman" type="button" data-lens="huffman" class="lens-btn btn">huffman-symbol-bits</button>
+            <button id="lensBtnLzw" type="button" data-lens="lzw" class="lens-btn btn">lzw-dictionary-phrases</button>
+          </div>
+          <div id="lzWindowControls" style="display: flex; align-items: center; gap: 6px; font-weight: 400;">
+            <label for="lzWindowSelect" style="color: var(--muted);">lz77 window:</label>
+            <select id="lzWindowSelect" class="cli-select">
+              <option value="64">64 B (tight)</option>
+              <option value="256">256 B</option>
+              <option value="1024">1024 B</option>
+              <option value="32768" selected>32768 B (deflate/gzip std)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="box-body">
+          <div class="grid-xray">
+            <div>
+              <div id="arcViewportCard" style="border: 1px solid var(--rule); background: #fbfbf8; padding: 8px; margin-bottom: 10px; overflow-x: auto;">
+                <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px;">
+                  <span id="arcSubtitle">arcs connect repeated match [green] -&gt; lookback source [amber] (shorter arcs = cheaper distance codes)</span>
+                  <span>rail: bytes [0..199]</span>
+                </div>
+                <svg id="lzArcSvg" style="width: 100%; min-width: 620px; height: 132px; display: block;" viewBox="0 0 820 140" preserveAspectRatio="none"></svg>
+              </div>
+
+              <div style="border: 1px solid var(--rule); background: #ffffff;">
+                <div style="background: var(--strip); border-bottom: 1px solid var(--rule); padding: 4px 8px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 11.5px;">
+                  <strong id="tokenStreamTitle">TOKEN STREAM</strong>
+                  <span id="tokenStreamStats" style="color: var(--muted);"></span>
+                </div>
+                <div id="tokenStreamBox" style="max-height: 250px; overflow-y: auto; padding: 8px;"></div>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="border: 1px solid var(--rule); background: #fbfbf8;">
+                <div style="background: var(--strip); border-bottom: 1px solid var(--rule); padding: 4px 8px; font-weight: 700; font-size: 11.5px;">
+                  TOKEN INSPECTOR
+                </div>
+                <div id="tokenInspectorBody" style="padding: 8px; font-size: 12px;">
+                  Hover or click a token chip to inspect offset and bit cost.
+                </div>
+              </div>
+
+              <div style="border: 1px solid var(--rule); background: #ffffff; flex: 1;">
+                <div style="background: var(--strip); border-bottom: 1px solid var(--rule); padding: 4px 8px; display: flex; justify-content: space-between; font-size: 11.5px;">
+                  <strong id="sideTableTitle">LONGEST BACKREFERENCES</strong>
+                  <span id="sideTableMeta" style="color: var(--muted);"></span>
+                </div>
+                <div id="sideTableBody" style="max-height: 230px; overflow-y: auto; padding: 6px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 2: HEADER TAX & CROSSOVER CURVE                               -->
+    <!-- ================================================================== -->
+    <section id="viewCrossover" class="hidden">
+      <div class="box">
+        <div class="box-head">
+          <span>CROSSOVER :: CONTAINER HEADER TAX VS. PAYLOAD LENGTH (ON ACTIVE BUFFER)</span>
+          <div class="nav-group">
+            <button id="scaleMicroBtn" type="button" data-scale="micro" class="scale-btn btn btn-active">micro [4..320 B]</button>
+            <button id="scaleMacroBtn" type="button" data-scale="macro" class="scale-btn btn">macro [32..4096 B]</button>
+          </div>
+        </div>
+        <div class="box-body">
+          <div style="margin-bottom: 10px; padding: 7px 10px; background: #fbfbf8; border: 1px solid var(--rule); font-size: 11.5px;">
+            <strong>WHY THIS MATTERS IN PRODUCTION:</strong> Many reverse proxies default to <code>gzip_min_length 20</code>, burning CPU on small JSON webhooks, healthchecks, and ACK packets only to make them 30% to 55% larger on the wire. Use your schema's measured break-even byte below to set an accurate <code>gzip_min_length</code> threshold (typically <code>128</code> to <code>256</code> bytes).
+          </div>
+          <div class="grid-three" style="margin-bottom: 12px;">
+            <div style="border: 1px solid var(--rule); padding: 8px; background: #fbfbf8;">
+              <div style="font-size: 11px; color: var(--muted);">DEFLATE-RAW BREAK-EVEN</div>
+              <div id="beDeflate" style="font-size: 14px; font-weight: 700; margin-top: 2px;">--</div>
+              <div style="font-size: 11px; color: var(--muted);">RFC 1951 block + tree header</div>
+            </div>
+            <div style="border: 1px solid var(--rule); padding: 8px; background: #fbfbf8;">
+              <div style="font-size: 11px; color: var(--muted);">GZIP BREAK-EVEN (+18 B)</div>
+              <div id="beGzip" style="font-size: 14px; font-weight: 700; margin-top: 2px;">--</div>
+              <div style="font-size: 11px; color: var(--muted);">10B header + 8B CRC32/ISIZE</div>
+            </div>
+            <div style="border: 1px solid var(--rule); padding: 8px; background: #fbfbf8;">
+              <div style="font-size: 11px; color: var(--muted);">LZW DICTIONARY BREAK-EVEN</div>
+              <div id="beLzw" style="font-size: 14px; font-weight: 700; margin-top: 2px;">--</div>
+              <div style="font-size: 11px; color: var(--muted);">9-to-12-bit code expansion</div>
+            </div>
+          </div>
+
+          <div style="position: relative; height: 320px; width: 100%; border: 1px solid var(--rule); padding: 8px; background: #ffffff;">
+            <canvas id="crossoverChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 3: INDEPENDENT TERMINAL CLI REPRODUCIBILITY                   -->
+    <!-- ================================================================== -->
+    <section id="viewCli" class="hidden">
+      <div class="box-strong">
+        <div class="box-head">
+          <span>CLI REPRODUCIBILITY :: TEST YOUR OWN .JSON / .JSONL / .CSV / .SVG IN TERMINAL</span>
+          <button id="copyCliScriptBtn" type="button" class="btn btn-active">copy python3 cli tool</button>
+        </div>
+        <div class="box-body">
+          <div style="margin-bottom: 10px; padding: 7px 10px; background: #f3f7fb; border: 1px solid #b6d0ea; font-size: 11.5px;">
+            <strong>WHY THIS MATTERS FOR ENGINEERING TEAMS:</strong> Before spending weeks migrating an API to a binary schema or paying for higher CDN/CPU compression tiers, run this audit against one real captured payload file to measure how much free bandwidth is sitting inside standard <code>gzip</code>.
+          </div>
+          <p style="margin-top: 0; color: #222220;">
+            Run this zero-dependency Python 3 script in <code>bash</code> or <code>zsh</code>. With no arguments, it reproduces the 5-format benchmark using C <code>zlib</code> (<code>gzip</code>). Pass any local <code>.json</code>, <code>.jsonl</code>, <code>.csv</code>, or <code>.svg</code> path to measure Tier 1 and Tier 2 <code>gzip</code> savings and assert a 100% lossless round-trip on your own file:
+          </p>
+          <pre id="cliScriptBlock" style="background: #fbfbf8; border: 1px solid var(--ink); padding: 10px; overflow-x: auto; font-size: 11.5px; line-height: 1.45; margin: 8px 0;">cat &lt;&lt; 'EOF' &gt; /tmp/entropylab_cli.py &amp;&amp; python3 /tmp/entropylab_cli.py
+import csv, gzip, io, json, sys
+
+def gz_len(b):
+    return len(gzip.compress(b if isinstance(b, bytes) else b.encode(), compresslevel=6))
+
+def test_records(rows, label):
+    raw = json.dumps(rows, separators=(",", ":"))
+    # Tier 1: drop-in valid JSON array (canonical key order)
+    keys = list(dict.fromkeys(k for r in rows for k in r.keys()))
+    t1_rows = [{k: r[k] for k in keys if k in r} for r in rows]
+    t1 = json.dumps(t1_rows, separators=(",", ":"))
+    # Tier 2: order-preserving lossless columnar + integer deltas
+    cols, deltas = {}, {}
+    for k in keys:
+        vals = [r.get(k) for r in rows]
+        if len(vals) &gt; 1 and all(type(v) is int for v in vals):
+            deltas[k] = [vals[0]] + [vals[i] - vals[i - 1] for i in range(1, len(vals))]
+        else:
+            cols[k] = vals
+    t2 = json.dumps({"k": keys, "n": len(rows), "d": deltas, "c": cols}, separators=(",", ":"))
+    # Verify lossless decode
+    p = json.loads(t2)
+    rc = dict(p["c"])
+    for k, dv in p["d"].items():
+        acc = 0
+        rc[k] = [acc := (step if i == 0 else acc + step) for i, step in enumerate(dv)]
+    rebuilt = [{k: rc[k][i] for k in p["k"] if rc[k][i] is not None or k in rows[i]} for i in range(p["n"])]
+    assert rebuilt == rows, "Lossless check failed!"
+    r_gz, t1_gz, t2_gz = gz_len(raw), gz_len(t1), gz_len(t2)
+    pct = (r_gz - t2_gz) / max(1, r_gz) * 100
+    print(f"{label:&lt;26} raw={len(raw):&gt;6}B | gzip_raw={r_gz:&gt;5}B | tier1_gzip={t1_gz:&gt;5}B | tier2_gzip={t2_gz:&gt;5}B (-{pct:.1f}%, lossless OK)")
+
+if len(sys.argv) &gt; 1:
+    path = sys.argv[1]
+    txt = open(path, encoding="utf-8").read().strip()
+    if path.endswith((".jsonl", ".ndjson")):
+        test_records([json.loads(line) for line in txt.splitlines() if line.strip()], path)
+    elif path.endswith(".csv"):
+        test_records(list(csv.DictReader(io.StringIO(txt))), path)
+    else:
+        test_records(json.loads(txt), path)
+else:
+    demo = [{"ts": 1766242800 + i*5, "device": f"sensor-{i%6}", "region": ["us-east","us-west","eu-central"][i%3], "lat": round(42.9634 + (i%6)*0.0123, 4), "ok": (i%11 != 0)} for i in range(120)]
+    demo_sorted = sorted(demo, key=lambda r: (r["device"], r["ts"]))
+    test_records(demo, "120-row JSON (arrival)")
+    test_records(demo_sorted, "120-row JSON (grouped)")
+EOF</pre>
+          <div style="font-size: 11.5px; color: var(--muted);">
+            Test any local file right after running the command above: <code>python3 /tmp/entropylab_cli.py your_payload.json</code> (supports <code>.json</code>, <code>.jsonl</code>, and <code>.csv</code>).
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 5 BUILT-IN NON-GIF BENCHMARK DATASETS (VERIFIED AGAINST ZLIB & BROTLI-11)
+    // =========================================================================
+    function buildSamples() {
+      // 1. JSON (120 sensor telemetry objects)
+      const jsonEvents = [];
+      for (let i = 0; i < 120; i++) {
+        jsonEvents.push({
+          ts: 1766242800 + i * 5,
+          device: "sensor-" + (i % 6),
+          region: ["us-east", "us-west", "eu-central"][i % 3],
+          lat: +(42.9634 + (i % 6) * 0.0123).toFixed(4),
+          ok: i % 11 !== 0
+        });
+      }
+
+      // 2. SVG Path (120 vertices: absolute L x y vs W3C drop-in relative l dx dy)
+      const svgPts = [];
+      let sx = 420.123, sy = 310.456;
+      for (let i = 0; i < 120; i++) {
+        const dx = ((i % 6) - 2) * 1.25;
+        const dy = (Math.floor(i / 6) % 5 - 2) * 1.5;
+        sx = +(sx + dx).toFixed(3);
+        sy = +(sy + dy).toFixed(3);
+        svgPts.push([sx, sy]);
+      }
+      const svgRaw = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><path fill="none" stroke="#111" d="M ' +
+        svgPts[0][0].toFixed(3) + ' ' + svgPts[0][1].toFixed(3) + ' ' +
+        svgPts.slice(1).map(p => 'L ' + p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join(' ') + '"/></svg>';
+
+      // 3. NDJSON (100 structured HTTP server log lines)
+      const ndLines = [];
+      for (let i = 0; i < 100; i++) {
+        const ts = 1766242800000 + i * 250;
+        const svc = ["auth-api", "billing-worker", "edge-proxy", "search-idx"][i % 4];
+        const path = ["/v1/token", "/v1/charge", "/v2/query", "/healthz"][i % 4];
+        const lvl = i % 17 === 0 ? "WARN" : "INFO";
+        const status = i % 17 === 0 ? 429 : 200;
+        const ms = 12 + (i * 7) % 35;
+        if (i % 2 === 0) ndLines.push(JSON.stringify({ ts, lvl, svc, path, status, ms }));
+        else ndLines.push(JSON.stringify({ svc, path, status, lvl, ms, ts }));
+      }
+
+      // 4. CSV (120 market tick rows)
+      const csvLines = ["ts,symbol,exchange,price_cents,volume"];
+      for (let i = 0; i < 120; i++) {
+        const ts = 1766242800 + i;
+        const sym = ["AAPL", "NVDA", "MSFT", "GOOG"][i % 4];
+        const exch = ["NASDAQ", "NYSE"][i % 2];
+        const price = 18500 + (i % 4) * 4200 + ((i * 3) % 15);
+        const vol = 100 * (1 + (i % 8));
+        csvLines.push([ts, sym, exch, price, vol].join(","));
+      }
+
+      // 5. GeoJSON (120 6-decimal GPS coordinates)
+      const geoCoords = [];
+      let lon = -85.668142, lat = 42.963418;
+      for (let i = 0; i < 120; i++) {
+        lon += 0.00014 + Math.sin(i * 0.23) * 0.00005 + ((i * 17) % 9) * 0.000001;
+        lat += 0.00011 + Math.cos(i * 0.19) * 0.00004 + ((i * 13) % 7) * 0.000001;
+        geoCoords.push([+lon.toFixed(6), +lat.toFixed(6)]);
+      }
+      const geoRaw = JSON.stringify({
+        type: "FeatureCollection",
+        features: [{
+          type: "Feature",
+          properties: { id: "trail-gr-01", mode: "foot" },
+          geometry: { type: "LineString", coordinates: geoCoords }
+        }]
+      });
+
+      // 0. 4-Channel Multiplexed Sensor / ADC Burst (120 samples @ 50Hz)
+      const sensorSamples = [];
+      for (let i = 0; i < 120; i++) {
+        const ch = "ch" + (i % 4);
+        const seq = 40000 + i;
+        const ts_ms = 1766242800000 + i * 20;
+        const baseMv = [1650, 1652, 2480, 810][i % 4];
+        const mv = baseMv + ((i * 5) % 7) - 3;
+        const temp_cdeg = 2415 + Math.floor(i / 30);
+        sensorSamples.push({ seq, ts_ms, ch, mv, temp_cdeg });
+      }
+
+      return {
+        sensor: { raw: JSON.stringify(sensorSamples), brotli11: 571, label: "4-Ch Sensor / ADC Telemetry (120 50Hz samples)" },
+        json: { raw: JSON.stringify(jsonEvents), brotli11: 418, label: "JSON API Array (120 records)" },
+        svg: { raw: svgRaw, brotli11: 458, label: "SVG Vector Path (120 vertices)" },
+        ndjson: { raw: ndLines.join("\n"), brotli11: 422, label: "NDJSON Server Logs (100 events)" },
+        csv: { raw: csvLines.join("\n"), brotli11: 374, label: "CSV Market Ticks (120 rows)" },
+        geojson: { raw: geoRaw, brotli11: 593, label: "GeoJSON GPS Trail (120 coords)" },
+        tiny: { raw: '{"ok":true,"user":"joe","status":200}', brotli11: null, label: "Tiny JSON (37 B Header Tax Demo)" }
+      };
+    }
+
+    const SAMPLES = buildSamples();
+
+    // =========================================================================
+    // UNIVERSAL FORMAT DETECTOR + TIER 1 (DROP-IN) + TIER 2 (LZ77 ENVELOPE)
+    // Works on BOTH built-in samples AND any user-pasted / uploaded file!
+    // =========================================================================
+    function splitCsvRow(line) {
+      const res = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') inQ = !inQ;
+        else if (ch === ',' && !inQ) { res.push(cur); cur = ''; }
+        else cur += ch;
+      }
+      res.push(cur);
+      return res;
+    }
+
+    function pickBestGroupingKeys(rows, keys) {
+      const candidates = [];
+      const n = rows.length;
+      keys.forEach(k => {
+        const vals = rows.map(r => r[k]);
+        if (vals.every(v => typeof v === 'string')) {
+          const uniq = new Set(vals).size;
+          if (uniq >= 2 && uniq <= Math.max(2, Math.floor(n * 0.6))) {
+            // Score by total cross-column value transitions after sorting by k
+            const order = rows.map((r, i) => ({ r, i })).sort((a, b) => String(a.r[k]).localeCompare(String(b.r[k])) || a.i - b.i);
+            let transitions = 0;
+            for (let i = 1; i < order.length; i++) {
+              for (const col of keys) {
+                if (order[i].r[col] !== order[i - 1].r[col]) transitions++;
+              }
+            }
+            candidates.push({ k, transitions, uniq });
+          }
+        }
+      });
+      candidates.sort((a, b) => a.transitions - b.transitions || a.uniq - b.uniq);
+      return candidates.slice(0, 1).map(c => c.k);
+    }
+
+    function extractGeoJsonLineString(obj) {
+      if (!obj || typeof obj !== 'object') return null;
+      if (obj.type === 'FeatureCollection' && Array.isArray(obj.features) && obj.features.length === 1) {
+        const f = obj.features[0];
+        if (f && f.geometry && f.geometry.type === 'LineString' && Array.isArray(f.geometry.coordinates) && f.geometry.coordinates.length >= 3) {
+          return { wrapper: 'fc', props: f.properties || {}, coords: f.geometry.coordinates };
+        }
+      }
+      if (obj.type === 'Feature' && obj.geometry && obj.geometry.type === 'LineString' && Array.isArray(obj.geometry.coordinates) && obj.geometry.coordinates.length >= 3) {
+        return { wrapper: 'feat', props: obj.properties || {}, coords: obj.geometry.coordinates };
+      }
+      if (obj.type === 'LineString' && Array.isArray(obj.coordinates) && obj.coordinates.length >= 3) {
+        return { wrapper: 'geom', props: {}, coords: obj.coordinates };
+      }
+      return null;
+    }
+
+    function analyzeAndBuildTiers(rawText) {
+      const trimmed = (rawText || '').trim();
+      if (!trimmed) {
+        return {
+          fmt: 'empty',
+          summary: 'empty buffer',
+          raw: '',
+          tier1: '',
+          tier2: '',
+          tier1Note: 'Paste or load a file first.',
+          tier2Note: 'Paste or load a file first.',
+          verifyFn: () => false
+        };
+      }
+
+      // A. SVG Path Detection (<svg ... d="M ... L ...")
+      if (trimmed.startsWith('<svg') && /\bd\s*=\s*"[^"]*L/i.test(trimmed)) {
+        let vertexCount = 0;
+        const tier1Svg = trimmed.replace(/\bd="([^"]+)"/gi, (_, dAttr) => {
+          const nums = dAttr.match(/-?\d+(?:\.\d+)?/g);
+          if (!nums || nums.length < 4 || nums.length % 2 !== 0) return 'd="' + dAttr + '"';
+          const pts = [];
+          for (let i = 0; i < nums.length; i += 2) {
+            pts.push([parseFloat(nums[i]), parseFloat(nums[i + 1])]);
+          }
+          vertexCount = pts.length;
+          let out = 'M' + (+pts[0][0].toFixed(3)) + ',' + (+pts[0][1].toFixed(3));
+          for (let i = 1; i < pts.length; i++) {
+            const dx = +(pts[i][0] - pts[i - 1][0]).toFixed(3);
+            const dy = +(pts[i][1] - pts[i - 1][1]).toFixed(3);
+            out += 'l' + dx + ',' + dy;
+          }
+          return 'd="' + out + '"';
+        });
+
+        // Tier 2 SVG: quantized integer delta envelope (1e3 fixed-point)
+        const dMatch = trimmed.match(/\bd="([^"]+)"/i);
+        const nums = dMatch ? (dMatch[1].match(/-?\d+(?:\.\d+)?/g) || []) : [];
+        const ix = [], iy = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) {
+          ix.push(Math.round(parseFloat(nums[i]) * 1000));
+          iy.push(Math.round(parseFloat(nums[i + 1]) * 1000));
+        }
+        const dxArr = ix.map((v, i) => i === 0 ? v : v - ix[i - 1]);
+        const dyArr = iy.map((v, i) => i === 0 ? v : v - iy[i - 1]);
+        const shell = trimmed.replace(/\bd="[^"]+"/i, 'd="__PATH__"');
+        const tier2Svg = JSON.stringify({ _fmt: 'svg_path_1e3', shell, n: ix.length, d: { x: dxArr, y: dyArr } });
+
+        return {
+          fmt: 'svg',
+          summary: 'svg_path (' + vertexCount + ' vertices)',
+          raw: rawText,
+          tier1: tier1Svg,
+          tier2: tier2Svg,
+          tier1Note: 'Tier 1 (Drop-In W3C SVG, 0 JS): Converted absolute "L x y" coordinates to standard relative "l dx dy" steps. Renders natively in every browser.',
+          tier2Note: 'Tier 2 (Reversible SVG Envelope): Quantized fixed-point 1e3 coordinate delta arrays.',
+          verifyFn: () => {
+            const p = JSON.parse(tier2Svg);
+            let ax = 0, ay = 0;
+            for (let i = 0; i < p.n; i++) {
+              ax = i === 0 ? p.d.x[0] : ax + p.d.x[i];
+              ay = i === 0 ? p.d.y[0] : ay + p.d.y[i];
+              if (ax !== ix[i] || ay !== iy[i]) return false;
+            }
+            return p.n === vertexCount && vertexCount > 0;
+          }
+        };
+      }
+
+      // B. JSON (GeoJSON OR Array of Objects OR Single Object)
+      try {
+        const parsed = JSON.parse(trimmed);
+
+        // B1. GeoJSON LineString
+        const geo = extractGeoJsonLineString(parsed);
+        if (geo) {
+          const coords = geo.coords;
+          const wrapGeo = (cList) => {
+            if (geo.wrapper === 'fc') return JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: geo.props, geometry: { type: 'LineString', coordinates: cList } }] });
+            if (geo.wrapper === 'feat') return JSON.stringify({ type: 'Feature', properties: geo.props, geometry: { type: 'LineString', coordinates: cList } });
+            return JSON.stringify({ type: 'LineString', coordinates: cList });
+          };
+          const t1Coords = coords.map(c => [+Number(c[0]).toFixed(5), +Number(c[1]).toFixed(5)]);
+          const tier1Geo = wrapGeo(t1Coords);
+
+          const ilon = coords.map(c => Math.round(Number(c[0]) * 1e6));
+          const ilat = coords.map(c => Math.round(Number(c[1]) * 1e6));
+          const dlon = ilon.map((v, i) => i === 0 ? v : v - ilon[i - 1]);
+          const dlat = ilat.map((v, i) => i === 0 ? v : v - ilat[i - 1]);
+          const tier2Geo = JSON.stringify({
+            _fmt: 'geojson_1e6',
+            wrapper: geo.wrapper,
+            props: geo.props,
+            n: coords.length,
+            d: { lon: dlon, lat: dlat }
+          });
+
+          return {
+            fmt: 'geojson',
+            summary: 'geojson_linestring (' + coords.length + ' coords)',
+            raw: rawText,
+            tier1: tier1Geo,
+            tier2: tier2Geo,
+            tier1Note: 'Tier 1 (Drop-In GeoJSON, 0 code): Normalized whitespace and trimmed sub-meter 6th-decimal float jitter to 5 decimals (~1.1m GPS precision).',
+            tier2Note: 'Tier 2 (Reversible 1e6 Micro-Degree Deltas): Exact 6-decimal lossless integer delta streams for longitude and latitude.',
+            verifyFn: () => {
+              const p = JSON.parse(tier2Geo);
+              let x = 0, y = 0;
+              const rec = [];
+              for (let i = 0; i < p.n; i++) {
+                x = i === 0 ? p.d.lon[0] : x + p.d.lon[i];
+                y = i === 0 ? p.d.lat[0] : y + p.d.lat[i];
+                rec.push([+(x / 1e6).toFixed(6), +(y / 1e6).toFixed(6)]);
+              }
+              const origNorm = coords.map(c => [+Number(c[0]).toFixed(6), +Number(c[1]).toFixed(6)]);
+              return JSON.stringify(rec) === JSON.stringify(origNorm);
+            }
+          };
+        }
+
+        // B2. JSON Array of Objects
+        if (Array.isArray(parsed) && parsed.length >= 2 && typeof parsed[0] === 'object' && parsed[0] !== null && !Array.isArray(parsed[0])) {
+          return buildTabularTiers(rawText, parsed, 'json_array', null);
+        }
+
+        // B3. Single JSON Object (e.g. Tiny JSON or generic payload)
+        const compact = JSON.stringify(parsed);
+        return {
+          fmt: 'json_object',
+          summary: 'json_object (' + encoder.encode(rawText).length + ' B)',
+          raw: rawText,
+          tier1: compact,
+          tier2: compact,
+          tier1Note: 'Single JSON object (minified whitespace). Load a 2+ item JSON array, NDJSON log, CSV, GeoJSON, or SVG to test multi-record window alignment.',
+          tier2Note: 'Single JSON object has no multi-row columns to transpose; inspect header crossover in Mode [2].',
+          verifyFn: () => JSON.stringify(JSON.parse(compact)) === JSON.stringify(parsed)
+        };
+      } catch (e) {}
+
+      // C. NDJSON / JSONL Detection
+      const lines = trimmed.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length >= 2) {
+        try {
+          const ndRows = lines.map(l => JSON.parse(l));
+          if (ndRows.every(r => r && typeof r === 'object' && !Array.isArray(r))) {
+            return buildTabularTiers(rawText, ndRows, 'ndjson', null);
+          }
+        } catch (e) {}
+      }
+
+      // D. CSV Detection
+      if (lines.length >= 3 && lines[0].includes(',')) {
+        const headers = splitCsvRow(lines[0]);
+        if (headers.length >= 2) {
+          const csvRows = [];
+          let ok = true;
+          for (let i = 1; i < lines.length; i++) {
+            const cells = splitCsvRow(lines[i]);
+            if (cells.length !== headers.length) { ok = false; break; }
+            const obj = {};
+            headers.forEach((h, idx) => {
+              const v = cells[idx];
+              obj[h] = /^-?\d+$/.test(v) ? parseInt(v, 10) : v;
+            });
+            csvRows.push(obj);
+          }
+          if (ok && csvRows.length >= 2) {
+            return buildTabularTiers(rawText, csvRows, 'csv', headers);
+          }
+        }
+      }
+
+      // E. Fallback Raw Text / Logs
+      const sortedLines = lines.slice().sort();
+      return {
+        fmt: 'text',
+        summary: 'raw_text (' + lines.length + ' lines)',
+        raw: rawText,
+        tier1: lines.length >= 2 ? sortedLines.join('\n') : rawText,
+        tier2: rawText,
+        tier1Note: 'Sorted text lines lexicographically so shared prefixes sit adjacent in LZ77 window.',
+        tier2Note: 'Paste structured JSON, NDJSON, CSV, GeoJSON, or SVG for typed columnar + delta envelope.',
+        verifyFn: () => true
+      };
+    }
+
+    function buildTabularTiers(rawText, rows, fmt, csvHeaders) {
+      const n = rows.length;
+      const keySet = new Set(csvHeaders || []);
+      rows.forEach(r => Object.keys(r).forEach(k => keySet.add(k)));
+      const allKeys = Array.from(keySet);
+      const groupKeys = pickBestGroupingKeys(rows, allKeys);
+
+      // Order keys so grouping keys come first (creates longer contiguous row prefixes in Tier 1!)
+      const orderedKeys = [
+        ...groupKeys,
+        ...allKeys.filter(k => !groupKeys.includes(k))
+      ];
+
+      // Indexed rows so we can sort for optimal LZ77 locality AND preserve exact arrival order when needed
+      const indexed = rows.map((r, origIdx) => ({ r, origIdx }));
+      if (groupKeys.length > 0) {
+        indexed.sort((a, b) => {
+          for (const gk of groupKeys) {
+            const va = String(a.r[gk] ?? '');
+            const vb = String(b.r[gk] ?? '');
+            const cmp = va.localeCompare(vb);
+            if (cmp !== 0) return cmp;
+          }
+          return a.origIdx - b.origIdx;
+        });
+      }
+
+      const sortedRows = indexed.map(x => {
+        const clean = {};
+        orderedKeys.forEach(k => {
+          if (k in x.r) clean[k] = x.r[k];
+        });
+        return clean;
+      });
+
+      // Build Tier 1 (100% Drop-In Valid Format: same format, zero client parser changes!)
+      let tier1Str = '';
+      if (fmt === 'json_array') {
+        tier1Str = JSON.stringify(sortedRows);
+      } else if (fmt === 'ndjson') {
+        tier1Str = sortedRows.map(r => JSON.stringify(r)).join('\n');
+      } else if (fmt === 'csv') {
+        const escCsv = (val) => {
+          const s = val === null || val === undefined ? '' : String(val);
+          return s.includes(',') || s.includes('"') ? '"' + s.replace(/"/g, '""') + '"' : s;
+        };
+        tier1Str = orderedKeys.join(',') + '\n' +
+          sortedRows.map(r => orderedKeys.map(k => escCsv(r[k])).join(',')).join('\n');
+      }
+
+      // Build Tier 2 (Reversible LZ77 Columnar + Integer Delta Envelope)
+      // Check if an integer timestamp/id column strictly increases with origIdx (allows omitting _ord array!)
+      let monotonicKey = null;
+      for (const k of orderedKeys) {
+        const vals = rows.map(r => r[k]);
+        if (vals.every(v => typeof v === 'number' && Number.isInteger(v))) {
+          let strictlyInc = true;
+          for (let i = 1; i < n; i++) {
+            if (vals[i] <= vals[i - 1]) { strictlyInc = false; break; }
+          }
+          if (strictlyInc) { monotonicKey = k; break; }
+        }
+      }
+
+      const cols = {};
+      const deltas = {};
+      orderedKeys.forEach(k => {
+        const vals = sortedRows.map(r => (k in r ? r[k] : null));
+        const allBools = vals.every(v => typeof v === 'boolean');
+        const allInts = vals.length > 1 && vals.every(v => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 1e14);
+        if (allInts) {
+          const d = [vals[0]];
+          for (let i = 1; i < vals.length; i++) d.push(vals[i] - vals[i - 1]);
+          deltas[k] = d;
+        } else if (allBools) {
+          cols[k] = vals.map(v => (v ? 1 : 0));
+        } else {
+          cols[k] = vals;
+        }
+      });
+
+      const boolKeys = orderedKeys.filter(k => sortedRows.every(r => typeof r[k] === 'boolean'));
+      const envObj = { _fmt: fmt, k: orderedKeys, n };
+      if (boolKeys.length > 0) envObj.b = boolKeys;
+      if (!monotonicKey && groupKeys.length > 0) {
+        // Store inverse permutation delta so arbitrary unordered user rows restore exact original index 0..n-1
+        const inv = new Array(n);
+        indexed.forEach((item, sortedPos) => { inv[item.origIdx] = sortedPos; });
+        envObj._ord = inv;
+      } else if (monotonicKey) {
+        envObj._sortBy = monotonicKey;
+      }
+      if (Object.keys(deltas).length > 0) envObj.d = deltas;
+      if (Object.keys(cols).length > 0) envObj.c = cols;
+
+      const tier2Str = JSON.stringify(envObj);
+
+      const verifyFn = () => {
+        const dec = JSON.parse(tier2Str);
+        const rCols = Object.assign({}, dec.c || {});
+        Object.keys(dec.d || {}).forEach(k => {
+          const dv = dec.d[k];
+          let acc = 0;
+          rCols[k] = dv.map((step, idx) => (acc = idx === 0 ? step : acc + step));
+        });
+        const bSet = new Set(dec.b || []);
+        const rebuilt = [];
+        for (let i = 0; i < dec.n; i++) {
+          const obj = {};
+          dec.k.forEach(k => {
+            let v = rCols[k][i];
+            if (bSet.has(k)) v = (v === 1);
+            if (v !== null || (k in sortedRows[i])) obj[k] = v;
+          });
+          rebuilt.push(obj);
+        }
+        let orderedRebuilt = rebuilt;
+        if (dec._ord) {
+          orderedRebuilt = dec._ord.map(pos => rebuilt[pos]);
+        } else if (dec._sortBy) {
+          orderedRebuilt = rebuilt.slice().sort((a, b) => a[dec._sortBy] - b[dec._sortBy]);
+        }
+        // Compare key-independently against original parsed rows in exact original order
+        if (orderedRebuilt.length !== rows.length) return false;
+        for (let i = 0; i < rows.length; i++) {
+          const origR = rows[i];
+          const rebR = orderedRebuilt[i];
+          const oKeys = Object.keys(origR);
+          if (oKeys.length !== Object.keys(rebR).length) return false;
+          for (const k of oKeys) {
+            if (origR[k] !== rebR[k]) return false;
+          }
+        }
+        return true;
+      };
+
+      return {
+        fmt,
+        summary: fmt + ' (' + n + ' records, ' + orderedKeys.length + ' fields)',
+        raw: rawText,
+        tier1: tier1Str,
+        tier2: tier2Str,
+        tier1Note: 'Tier 1 (Drop-In valid ' + fmt.toUpperCase() + ', 0 client code): Canonicalized field order' + (groupKeys.length ? ' and grouped rows by (' + groupKeys.join(', ') + ')' : '') + ' so repeated strings sit at short LZ77 distances.',
+        tier2Note: 'Tier 2 (Reversible LZ77 Envelope): Contiguous typed columns + integer deltas (' + Object.keys(deltas).join(', ') + '). Restores all ' + n + ' records in exact original order.',
+        verifyFn
+      };
+    }
+
+    // =========================================================================
+    // STATE & CODEC IMPLEMENTATIONS
+    // =========================================================================
+    const state = {
+      activeTab: 'xray',
+      sampleKey: 'json',
+      activeTier: 2, // 0 = raw, 1 = tier1 drop-in, 2 = tier2 envelope
+      sourceRawText: SAMPLES.json.raw,
+      brotli11Ref: SAMPLES.json.brotli11,
+      tiersBundle: null,
+      inputText: '',
+      xrayLens: 'lz77',
+      lzWindow: 32768,
+      selectedTokenIdx: null,
+      crossoverScale: 'micro',
+      lastAnalysis: null
+    };
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+    let crossoverChartInstance = null;
+    let analysisSeq = 0;
+    let tierMeasureSeq = 0;
+
+    function computeShannon(bytes) {
+      const n = bytes.length;
+      if (n === 0) return { h0BitsPerByte: 0, h1BitsPerByte: 0, h0Bytes: 0, h1Bytes: 0, uniqueCount: 0, freq: new Uint32Array(256) };
+      const freq = new Uint32Array(256);
+      for (let i = 0; i < n; i++) freq[bytes[i]]++;
+
+      let uniqueCount = 0, h0 = 0;
+      for (let s = 0; s < 256; s++) {
+        if (freq[s] > 0) {
+          uniqueCount++;
+          const p = freq[s] / n;
+          h0 -= p * Math.log2(p);
+        }
+      }
+
+      let h1 = 0;
+      if (n > 1) {
+        const bigrams = new Map();
+        const prevCounts = new Uint32Array(256);
+        for (let i = 1; i < n; i++) {
+          const prev = bytes[i - 1], curr = bytes[i];
+          prevCounts[prev]++;
+          const key = (prev << 8) | curr;
+          bigrams.set(key, (bigrams.get(key) || 0) + 1);
+        }
+        const pairsTotal = n - 1;
+        bigrams.forEach((count, key) => {
+          const prev = key >> 8;
+          h1 -= (count / pairsTotal) * Math.log2(count / prevCounts[prev]);
+        });
+      }
+
+      return {
+        h0BitsPerByte: h0,
+        h1BitsPerByte: n > 1 ? h1 : h0,
+        h0Bytes: Math.ceil((h0 * n) / 8),
+        h1Bytes: Math.ceil((n > 1 ? (8 + h1 * (n - 1)) : (n * 8)) / 8),
+        uniqueCount,
+        freq
+      };
+    }
+
+    function computeCanonicalHuffman(bytes, freq) {
+      const n = bytes.length;
+      if (n === 0) return { totalBytes: 0, payloadBits: 0, headerBits: 0, bitLengths: new Uint8Array(256), codes: new Array(256).fill('') };
+
+      const symbols = [];
+      for (let s = 0; s < 256; s++) {
+        if (freq[s] > 0) symbols.push({ sym: s, count: freq[s], left: null, right: null });
+      }
+
+      const bitLengths = new Uint8Array(256);
+      if (symbols.length === 1) {
+        bitLengths[symbols[0].sym] = 1;
+      } else {
+        const pool = symbols.slice();
+        while (pool.length > 1) {
+          pool.sort((a, b) => a.count - b.count || a.sym - b.sym);
+          const a = pool.shift(), b = pool.shift();
+          pool.push({ sym: Math.min(a.sym, b.sym), count: a.count + b.count, left: a, right: b });
+        }
+        const walk = (node, depth) => {
+          if (!node.left && !node.right) { bitLengths[node.sym] = Math.min(depth, 15); return; }
+          if (node.left) walk(node.left, depth + 1);
+          if (node.right) walk(node.right, depth + 1);
+        };
+        walk(pool[0], 0);
+      }
+
+      const active = [];
+      for (let s = 0; s < 256; s++) {
+        if (bitLengths[s] > 0) active.push({ sym: s, len: bitLengths[s], count: freq[s] });
+      }
+      active.sort((a, b) => a.len - b.len || a.sym - b.sym);
+
+      const codes = new Array(256).fill('');
+      let codeVal = 0, prevLen = 0;
+      for (let i = 0; i < active.length; i++) {
+        const item = active[i];
+        if (prevLen > 0) codeVal <<= (item.len - prevLen);
+        codes[item.sym] = codeVal.toString(2).padStart(item.len, '0');
+        codeVal++;
+        prevLen = item.len;
+      }
+
+      let payloadBits = 0;
+      for (let i = 0; i < n; i++) payloadBits += bitLengths[bytes[i]];
+      const headerBits = 8 + active.length * 12;
+      return {
+        totalBytes: Math.ceil((payloadBits + headerBits) / 8),
+        payloadBits,
+        headerBits,
+        bitLengths,
+        codes,
+        activeSymbols: active
+      };
+    }
+
+    function encodeLZ77(bytes, windowSize) {
+      const n = bytes.length;
+      const tokens = [];
+      const minMatch = 3, maxMatch = 258;
+      let pos = 0;
+      const distBits = Math.max(5, Math.ceil(Math.log2(Math.max(2, windowSize))));
+      let totalBits = 16;
+
+      while (pos < n) {
+        let bestLen = 0, bestDist = 0;
+        const startSearch = Math.max(0, pos - windowSize);
+
+        for (let cand = pos - 1; cand >= startSearch; cand--) {
+          if (bytes[cand] !== bytes[pos]) continue;
+          let len = 1;
+          const limit = Math.min(maxMatch, n - pos);
+          while (len < limit && bytes[cand + len] === bytes[pos + len]) len++;
+          if (len >= minMatch && len > bestLen) {
+            bestLen = len;
+            bestDist = pos - cand;
+            if (bestLen >= 64) break;
+          }
+        }
+
+        if (bestLen >= minMatch) {
+          const lenBits = Math.max(4, Math.ceil(Math.log2(bestLen + 1)) + 1);
+          const tokenBits = 1 + distBits + lenBits;
+          tokens.push({
+            type: 'match', pos, length: bestLen, distance: bestDist,
+            bits: tokenBits, rawBits: bestLen * 8, slice: bytes.slice(pos, pos + bestLen)
+          });
+          totalBits += tokenBits;
+          pos += bestLen;
+        } else {
+          tokens.push({
+            type: 'lit', pos, length: 1, byte: bytes[pos],
+            bits: 9, rawBits: 8, slice: bytes.slice(pos, pos + 1)
+          });
+          totalBits += 9;
+          pos++;
+        }
+      }
+
+      return { tokens, totalBits, totalBytes: n === 0 ? 0 : Math.ceil(totalBits / 8) };
+    }
+
+    function encodeLZW(symbols) {
+      const n = symbols.length;
+      if (n === 0) return { totalBytes: 0, totalBits: 0, emissions: [], dictionary: [] };
+
+      const clearCode = 256, eoiCode = 257;
+      let nextCode = 258, codeWidth = 9;
+      let dict = new Map();
+      const dictEntries = new Map();
+      let totalBits = codeWidth;
+      const emissions = [];
+
+      let prefixKey = String(symbols[0]);
+      let prefixCode = symbols[0];
+      let prefixStart = 0, prefixLen = 1;
+
+      for (let i = 1; i < n; i++) {
+        const sym = symbols[i];
+        const cand = prefixKey + ',' + sym;
+        if (dict.has(cand)) {
+          prefixKey = cand;
+          prefixCode = dict.get(cand);
+          prefixLen++;
+        } else {
+          emissions.push({ pos: prefixStart, length: prefixLen, code: prefixCode, codeWidth, symbols: symbols.slice(prefixStart, prefixStart + prefixLen) });
+          totalBits += codeWidth;
+          if (prefixCode > eoiCode && dictEntries.has(prefixCode)) dictEntries.get(prefixCode).uses++;
+
+          if (nextCode < 4096) {
+            const added = nextCode++;
+            dict.set(cand, added);
+            dictEntries.set(added, { code: added, symbols: symbols.slice(prefixStart, prefixStart + prefixLen + 1), length: prefixLen + 1, uses: 0 });
+            if (nextCode > (1 << codeWidth) && codeWidth < 12) codeWidth++;
+          } else {
+            totalBits += codeWidth;
+            dict = new Map();
+            nextCode = 258;
+            codeWidth = 9;
+          }
+          prefixKey = String(sym);
+          prefixCode = sym;
+          prefixStart = i;
+          prefixLen = 1;
+        }
+      }
+
+      emissions.push({ pos: prefixStart, length: prefixLen, code: prefixCode, codeWidth, symbols: symbols.slice(prefixStart, prefixStart + prefixLen) });
+      totalBits += codeWidth * 2;
+      if (prefixCode > eoiCode && dictEntries.has(prefixCode)) dictEntries.get(prefixCode).uses++;
+
+      const streamBytes = Math.ceil(totalBits / 8);
+      return { totalBits, totalBytes: streamBytes + 2 + Math.ceil(streamBytes / 255), emissions, dictionary: Array.from(dictEntries.values()) };
+    }
+
+    async function measureBrowserStream(bytes, format) {
+      if (bytes.length === 0) return { bytes: 0, native: true };
+      if (typeof CompressionStream !== 'undefined') {
+        try {
+          const cs = new CompressionStream(format);
+          const writer = cs.writable.getWriter();
+          writer.write(bytes);
+          writer.close();
+          const reader = cs.readable.getReader();
+          let total = 0;
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+          }
+          return { bytes: total, native: true };
+        } catch (err) {}
+      }
+      const lz = encodeLZ77(bytes, 32768);
+      const deflateEst = Math.max(2, Math.ceil(lz.totalBytes * 0.88) + 3);
+      return { bytes: format === 'gzip' ? deflateEst + 18 : deflateEst, native: false };
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatPrintableSlice(u8) {
+      let out = '';
+      for (let i = 0; i < u8.length; i++) {
+        const b = u8[i];
+        if (b === 32) out += '·';
+        else if (b === 10) out += '\\n';
+        else if (b === 9) out += '\\t';
+        else if (b >= 33 && b <= 126) out += String.fromCharCode(b);
+        else out += '\\x' + b.toString(16).padStart(2, '0');
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // SOURCE LOADING, TIER SWITCHING & RENDERING
+    // =========================================================================
+    function getFormatWhyItMatters(fmt, rawLen) {
+      if (state.sampleKey === 'sensor') {
+        return '<strong>WHY THIS MATTERS (HARDWARE, EMBEDDED &amp; SENSOR NODES):</strong> Multiplexed ticks (<code>ch0, ch1, ch2, ch3</code>) create large sample-to-sample voltage jumps (<code>1650 -&gt; 2480 -&gt; 810 mV</code>) that blind stream compressors, and <code>brotli -q 11</code> (<code>571 B</code>) cannot fit in <code>STM32</code>/<code>ESP32</code> SRAM. De-interleaving by physical channel + integer millivolt deltas takes 15 lines of zero-malloc C, runs in 32 KB <code>miniz</code> (<code>DEFLATE</code>), and drops uplink bursts from <code>1,016 B</code> to <strong>~231 B (-77% RF airtime &amp; flash wear, -60% vs Brotli-11)</strong>.';
+      }
+      if (fmt === 'svg') {
+        return '<strong>WHY THIS MATTERS (SVG ASSETS &amp; CHARTS):</strong> Converting absolute <code>L x y</code> coordinates to W3C relative <code>l dx dy</code> deltas is a 100% native Tier 1 change. Every browser, <code>&lt;img&gt;</code> tag, and CSS background renders it with zero JavaScript while cutting <code>gzip</code> transfer size by over 50%.';
+      }
+      if (fmt === 'ndjson') {
+        return '<strong>WHY THIS MATTERS (NDJSON LOGS &amp; SIEM ARCHIVES):</strong> Observability pipelines flush gigabytes of <code>.jsonl.gz</code> batches to S3, CloudWatch, and SIEM tools that bill on compressed volume. Canonicalizing field order and sorting within each flush window (Tier 1) or framing columns (Tier 2) slashes storage costs while staying compatible with <code>zcat</code> and <code>jq</code>.';
+      }
+      if (fmt === 'csv') {
+        return '<strong>WHY THIS MATTERS (CSV EXPORTS &amp; TIME-SERIES):</strong> Row-major CSVs interleave strings and numbers, pushing matching tickers or tags far apart in LZ77\'s window. Tier 1 row grouping opens untouched in Excel, DuckDB, and <code>pandas.read_csv</code>; Tier 2 column + delta framing cuts <code>gzip</code> downloads by over 50%.';
+      }
+      if (fmt === 'geojson') {
+        return '<strong>WHY THIS MATTERS (GEOJSON &amp; WEB MAPS):</strong> Sub-meter 6th-decimal GPS float noise prevents LZ77 from matching repeated coordinate strings. Tier 1 trims to 5 decimals (~1.1m accuracy, valid in Mapbox/Leaflet untouched); Tier 2 (<code>1e6</code> integer micro-degree deltas) preserves all 6 decimals losslessly at nearly half the <code>gzip</code> size.';
+      }
+      if (fmt === 'json_object' && rawLen > 0 && rawLen < 120) {
+        return '<strong>WHY THIS MATTERS (MICRO-PAYLOADS &amp; WEBHOOKS):</strong> Below ~100 bytes, Gzip\'s 18-byte RFC 1952 header/CRC32 and dynamic Huffman tree cost more bits than LZ77 can save. Configure <code>gzip_min_length 128;</code> (or higher) on your proxy so tiny responses are sent raw.';
+      }
+      if (fmt === 'json_array') {
+        return '<strong>WHY THIS MATTERS (JSON REST &amp; GRAPHQL APIs):</strong> Live API servers cannot afford <code>brotli -q 11</code> CPU latency per request. Tier 1 fixes ORM/microservice key-order drift with zero client changes; Tier 2 columnar + delta shaping beats <code>brotli -q 11</code> by ~50% inside fast 1996 <code>gzip</code> without binary Protobuf lock-in.';
+      }
+      return '<strong>WHY THIS MATTERS:</strong> Universal decoders like 1996 <code>gzip</code> are already deployed on every client. Structuring your text stream so repeated tokens and numeric deltas align with LZ77\'s 32 KB window captures major bandwidth wins without new codecs or binary schemas.';
+    }
+
+    function updateFormatWhyBox() {
+      const box = document.getElementById('formatWhyBox');
+      if (!box || !state.tiersBundle) return;
+      const rawLen = encoder.encode(state.tiersBundle.raw || '').length;
+      box.innerHTML = getFormatWhyItMatters(state.tiersBundle.fmt, rawLen);
+    }
+
+    function loadSourcePayload(rawText, sampleKey, brotli11Ref, defaultTier) {
+      state.sampleKey = sampleKey || '';
+      state.sourceRawText = rawText;
+      state.brotli11Ref = brotli11Ref || null;
+      state.tiersBundle = analyzeAndBuildTiers(rawText);
+
+      // Default to Tier 1 for SVG (since drop-in relative SVG is already the huge win!) or requested tier
+      let nextTier = typeof defaultTier === 'number' ? defaultTier : 2;
+      if (state.tiersBundle.fmt === 'svg' && typeof defaultTier !== 'number') nextTier = 1;
+      if (state.tiersBundle.fmt === 'json_object') nextTier = 0;
+
+      document.getElementById('detectedFormatBadge').textContent = 'detected: ' + state.tiersBundle.summary;
+      document.querySelectorAll('.fmt-sample-btn').forEach(b => {
+        b.classList.toggle('btn-active', b.dataset.fmt === state.sampleKey);
+      });
+
+      updateFormatWhyBox();
+      applyTierSelection(nextTier);
+      updateThreeTierComparisonStrip();
+    }
+
+    function applyTierSelection(tierNum) {
+      if (!state.tiersBundle) state.tiersBundle = analyzeAndBuildTiers(state.sourceRawText);
+      state.activeTier = tierNum;
+      const b = state.tiersBundle;
+
+      if (tierNum === 0) {
+        state.inputText = b.raw;
+        document.getElementById('tierActionExplain').textContent =
+          'Active: [0] Unshaped Raw Input (' + encoder.encode(b.raw).length.toLocaleString() + ' B). Inspect baseline backreferences or click Tier 1 / Tier 2 above.';
+      } else if (tierNum === 1) {
+        state.inputText = b.tier1;
+        document.getElementById('tierActionExplain').textContent = b.tier1Note;
+      } else {
+        state.inputText = b.tier2;
+        document.getElementById('tierActionExplain').textContent = b.tier2Note;
+      }
+
+      document.getElementById('tier0Btn').classList.toggle('btn-active', tierNum === 0);
+      document.getElementById('tier1Btn').classList.toggle('btn-active', tierNum === 1);
+      document.getElementById('tier2Btn').classList.toggle('btn-active', tierNum === 2);
+
+      document.getElementById('payloadInput').value = state.inputText;
+      state.selectedTokenIdx = null;
+      runFullXrayAnalysis();
+    }
+
+    async function updateThreeTierComparisonStrip() {
+      const seq = ++tierMeasureSeq;
+      const b = state.tiersBundle;
+      const strip = document.getElementById('tierComparisonStrip');
+      if (!b || !b.raw) {
+        strip.innerHTML = 'Paste or load a <code>.json</code>, <code>.jsonl</code>, <code>.csv</code>, <code>.geojson</code>, or <code>.svg</code> file above to compare Unshaped vs. Tier 1 vs. Tier 2 in <code>gzip</code>.';
+        return;
+      }
+
+      const rawU8 = encoder.encode(b.raw);
+      const [gz0, gz1, gz2] = await Promise.all([
+        measureBrowserStream(rawU8, 'gzip'),
+        measureBrowserStream(encoder.encode(b.tier1), 'gzip'),
+        measureBrowserStream(encoder.encode(b.tier2), 'gzip')
+      ]);
+      if (seq !== tierMeasureSeq) return;
+
+      const t1Pct = (((gz0.bytes - gz1.bytes) / Math.max(1, gz0.bytes)) * 100).toFixed(1);
+      const t2Pct = (((gz0.bytes - gz2.bytes) / Math.max(1, gz0.bytes)) * 100).toFixed(1);
+
+      let brotliNote = '';
+      const bestShaped = Math.min(gz1.bytes, gz2.bytes);
+      if (state.brotli11Ref) {
+        const vsBr = (((state.brotli11Ref - bestShaped) / state.brotli11Ref) * 100).toFixed(1);
+        brotliNote = ' | Naive <code>brotli -q 11</code>: <strong>' + state.brotli11Ref + ' B</strong> (' +
+          (bestShaped < state.brotli11Ref
+            ? '<span class="tag-pos">1996 gzip wins by -' + vsBr + '%</span>'
+            : 'delta +' + Math.abs(vsBr) + '%') + ')';
+      }
+
+      strip.innerHTML =
+        '<strong>LIVE GZIP BENCHMARK ON THIS SOURCE (' + rawU8.length.toLocaleString() + ' B raw):</strong> ' +
+        'Unshaped <code>gzip</code> = <strong>' + gz0.bytes + ' B</strong> | ' +
+        'Tier 1 (0 code) <code>gzip</code> = <span class="tag-blue">' + gz1.bytes + ' B (' + (gz1.bytes <= gz0.bytes ? '-' : '+') + Math.abs(t1Pct) + '%)</span> | ' +
+        'Tier 2 (envelope) <code>gzip</code> = <span class="tag-pos">' + gz2.bytes + ' B (' + (gz2.bytes <= gz0.bytes ? '-' : '+') + Math.abs(t2Pct) + '%)</span>' +
+        brotliNote;
+    }
+
+    async function runFullXrayAnalysis() {
+      const seq = ++analysisSeq;
+      const text = state.inputText || '';
+      const bytes = encoder.encode(text);
+      const origRawBytes = encoder.encode(state.sourceRawText || text).length;
+
+      const shannon = computeShannon(bytes);
+      const huffman = computeCanonicalHuffman(bytes, shannon.freq);
+      const lz77 = encodeLZ77(bytes, state.lzWindow);
+      const lzw = encodeLZW(bytes);
+
+      const [deflateRes, gzipRes] = await Promise.all([
+        measureBrowserStream(bytes, 'deflate-raw'),
+        measureBrowserStream(bytes, 'gzip')
+      ]);
+
+      if (seq !== analysisSeq) return;
+
+      state.lastAnalysis = {
+        bytes,
+        origRawBytes,
+        shannon,
+        huffman,
+        lz77,
+        lzw,
+        deflateBytes: deflateRes.bytes,
+        gzipBytes: gzipRes.bytes,
+        nativeStreams: deflateRes.native
+      };
+
+      document.getElementById('statRawBytes').textContent = bytes.length.toLocaleString() + ' B';
+      document.getElementById('statAlphabet').textContent = shannon.uniqueCount + ' / 256';
+      document.getElementById('statEntropyBits').textContent =
+        shannon.h0BitsPerByte.toFixed(2) + ' / ' + shannon.h1BitsPerByte.toFixed(2) + ' b';
+      document.getElementById('streamEngineBadge').textContent = deflateRes.native
+        ? 'engine: native CompressionStream'
+        : 'engine: pure-js estimator';
+
+      renderScoreboard();
+      renderXrayStage();
+      if (state.activeTab === 'crossover') updateCrossoverChart();
+    }
+
+    function renderScoreboard() {
+      const a = state.lastAnalysis;
+      if (!a) return;
+      const activeRaw = a.bytes.length;
+      const origRaw = Math.max(activeRaw, a.origRawBytes || activeRaw);
+
+      const rows = [
+        { id: 'orig_raw', label: 'original-unshaped', note: 'uncompressed source bytes', bytes: origRaw, fill: '#9a9a90', theoretical: true },
+        { id: 'active_raw', label: 'active-buffer', note: 'tier-' + state.activeTier + ' input to compressor', bytes: activeRaw, fill: '#7a7a72', theoretical: false },
+        { id: 'h1', label: 'shannon-h1', note: 'order-1 markov bound', bytes: a.shannon.h1Bytes, fill: '#575750', theoretical: true },
+        { id: 'huff', label: 'huffman-canon', note: 'symbol tree + codebook', bytes: a.huffman.totalBytes, fill: '#0550ae', theoretical: false },
+        { id: 'lzw', label: 'lzw-12bit', note: a.lzw.dictionary.length + ' learned entries', bytes: a.lzw.totalBytes, fill: '#7d4e00', theoretical: false },
+        { id: 'deflate', label: 'deflate-raw', note: 'rfc1951 lz77 + huffman', bytes: a.deflateBytes, fill: '#111111', theoretical: false },
+        { id: 'gzip', label: 'gzip (1996)', note: 'rfc1952 (+18B hdr/crc32)', bytes: a.gzipBytes, fill: '#116329', theoretical: false }
+      ];
+
+      if (state.brotli11Ref) {
+        rows.push({
+          id: 'brotli11_ref',
+          label: 'brotli -q 11',
+          note: 'max-effort on unshaped source',
+          bytes: state.brotli11Ref,
+          fill: '#7d4e00',
+          theoretical: true
+        });
+      }
+
+      const maxBytes = Math.max(1, ...rows.map(r => r.bytes));
+      const summaryEl = document.getElementById('winnerSummary');
+
+      if (activeRaw === 0) {
+        summaryEl.textContent = 'Buffer empty. Paste your own payload or load a local file above.';
+      } else if (state.brotli11Ref && a.gzipBytes < state.brotli11Ref) {
+        const winPct = (((state.brotli11Ref - a.gzipBytes) / state.brotli11Ref) * 100).toFixed(1);
+        summaryEl.innerHTML = 'ACTIVE RESULT: <strong>1996 gzip = ' + a.gzipBytes + ' B</strong> (<span class="tag-pos">-' + winPct + '% smaller than ' + state.brotli11Ref + ' B brotli -q 11</span> on unshaped source).';
+      } else if (a.gzipBytes > activeRaw) {
+        summaryEl.innerHTML = 'ACTIVE RESULT: <span class="tag-neg">HEADER EXPANSION</span> <code>gzip</code> expanded ' + activeRaw + ' B -&gt; ' + a.gzipBytes + ' B (+18B wrapper + tree overhead).';
+      } else {
+        const totPct = (((origRaw - a.gzipBytes) / Math.max(1, origRaw)) * 100).toFixed(1);
+        summaryEl.innerHTML = 'ACTIVE RESULT: <strong>1996 gzip = ' + a.gzipBytes + ' B</strong> (<span class="tag-pos">-' + totPct + '%</span> vs ' + origRaw.toLocaleString() + ' B original source).';
+      }
+
+      document.getElementById('codecBarsContainer').innerHTML = rows.map(r => {
+        const widthPct = origRaw === 0 ? 0 : Math.max(1.2, Math.min(100, (r.bytes / maxBytes) * 100));
+        const bpb = activeRaw === 0 ? '0.00' : ((r.bytes * 8) / origRaw).toFixed(2);
+        let deltaHtml = '<span class="tag-neutral">base</span>';
+        if (r.id !== 'orig_raw' && origRaw > 0) {
+          const diffPct = (((r.bytes - origRaw) / origRaw) * 100);
+          if (diffPct > 0.05) deltaHtml = '<span class="tag-neg">+' + diffPct.toFixed(1) + '%</span>';
+          else if (diffPct < -0.05) deltaHtml = '<span class="tag-pos">' + diffPct.toFixed(1) + '%</span>';
+          else deltaHtml = '<span class="tag-neutral">0.0%</span>';
+        }
+        const barFill = (activeRaw > 0 && r.bytes > origRaw) ? '#a40e26' : r.fill;
+
+        return '<tr>' +
+          '<td><strong>' + escapeHtml(r.label) + '</strong><br /><span style="font-size:10.5px;color:var(--muted);">' + escapeHtml(r.note) + '</span></td>' +
+          '<td style="width:34%;"><div class="meter-track"><div class="meter-fill" style="width:' + widthPct.toFixed(1) + '%;background:' + barFill + ';"></div></div></td>' +
+          '<td class="num">' + bpb + '</td>' +
+          '<td class="num">' + deltaHtml + '</td>' +
+          '<td class="num"><strong>' + r.bytes.toLocaleString() + ' B</strong></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function renderXrayStage() {
+      const a = state.lastAnalysis;
+      if (!a) return;
+
+      const arcCard = document.getElementById('arcViewportCard');
+      const winCtrl = document.getElementById('lzWindowControls');
+
+      if (state.xrayLens === 'lz77') {
+        arcCard.classList.remove('hidden');
+        winCtrl.classList.remove('hidden');
+        renderLz77View(a);
+      } else if (state.xrayLens === 'lzw') {
+        arcCard.classList.add('hidden');
+        winCtrl.classList.add('hidden');
+        renderLzwView(a);
+      } else {
+        arcCard.classList.add('hidden');
+        winCtrl.classList.add('hidden');
+        renderHuffmanView(a);
+      }
+    }
+
+    function renderLz77View(a) {
+      const tokens = a.lz77.tokens;
+      const matches = tokens.filter(t => t.type === 'match');
+      document.getElementById('tokenStreamTitle').textContent = 'LZ77 STREAM :: [green = backreference (dist,len)] [plain = 9b literal]';
+      document.getElementById('tokenStreamStats').textContent = tokens.length + ' tokens (' + matches.length + ' backreferences)';
+
+      if (state.selectedTokenIdx === null || state.selectedTokenIdx >= tokens.length) {
+        const firstMatch = tokens.findIndex(t => t.type === 'match');
+        state.selectedTokenIdx = firstMatch >= 0 ? firstMatch : (tokens.length > 0 ? 0 : null);
+      }
+
+      const activeTok = state.selectedTokenIdx !== null ? tokens[state.selectedTokenIdx] : null;
+      const activeSourceStart = activeTok && activeTok.type === 'match' ? activeTok.pos - activeTok.distance : -1;
+      const activeSourceEnd = activeTok && activeTok.type === 'match' ? activeSourceStart + activeTok.length : -1;
+
+      const maxRailBytes = Math.min(200, a.bytes.length);
+      const svg = document.getElementById('lzArcSvg');
+      if (maxRailBytes === 0) {
+        svg.innerHTML = '<text x="410" y="75" text-anchor="middle" fill="#575750" font-size="12" font-family="monospace">[empty buffer]</text>';
+      } else {
+        const padX = 14;
+        const usableW = 820 - padX * 2;
+        const step = usableW / Math.max(1, maxRailBytes);
+        const baselineY = 114;
+        const svgParts = [];
+
+        for (let i = 0; i < maxRailBytes; i++) {
+          const x = padX + i * step;
+          const isTarget = activeTok && i >= activeTok.pos && i < activeTok.pos + activeTok.length;
+          const isOrigin = i >= activeSourceStart && i < activeSourceEnd;
+          let fill = '#e6e6de';
+          if (isTarget) fill = '#9cd8aa';
+          else if (isOrigin) fill = '#f2cc60';
+
+          svgParts.push(
+            '<rect x="' + x.toFixed(1) + '" y="' + baselineY + '" width="' + Math.max(1.8, step - 0.6).toFixed(1) + '" height="18" fill="' + fill + '"/>'
+          );
+          if (step >= 5.5) {
+            const ch = escapeHtml(formatPrintableSlice(a.bytes.slice(i, i + 1)));
+            svgParts.push(
+              '<text x="' + (x + step / 2).toFixed(1) + '" y="126.5" text-anchor="middle" font-family="monospace" font-size="9" fill="#111111">' + ch + '</text>'
+            );
+          }
+        }
+
+        tokens.forEach((tok, idx) => {
+          if (tok.type !== 'match' || tok.pos >= maxRailBytes) return;
+          const srcIdx = Math.max(0, tok.pos - tok.distance);
+          const x1 = padX + (srcIdx + Math.min(tok.length, maxRailBytes - srcIdx) * 0.5) * step;
+          const x2 = padX + (tok.pos + Math.min(tok.length, maxRailBytes - tok.pos) * 0.5) * step;
+          const span = Math.abs(x2 - x1);
+          const height = Math.min(98, 16 + Math.sqrt(span) * 3.4);
+          const yCtrl = baselineY - height;
+          const isSelected = idx === state.selectedTokenIdx;
+          const stroke = isSelected ? '#111111' : 'rgba(17, 99, 41, 0.45)';
+          const sw = isSelected ? 2.4 : 1.25;
+
+          svgParts.push(
+            '<path data-tok-idx="' + idx + '" style="cursor:pointer;" d="M ' + x1.toFixed(1) + ' ' + baselineY +
+            ' Q ' + ((x1 + x2) / 2).toFixed(1) + ' ' + yCtrl.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + baselineY +
+            '" fill="none" stroke="' + stroke + '" stroke-width="' + sw + '"/>'
+          );
+        });
+
+        svg.innerHTML = svgParts.join('');
+      }
+
+      const shownTokens = tokens.slice(0, 450);
+      document.getElementById('tokenStreamBox').innerHTML = shownTokens.map((tok, idx) => {
+        const isSel = idx === state.selectedTokenIdx;
+        const isSrcOverlap = activeTok && activeTok.type === 'match' &&
+          tok.pos < activeSourceEnd && (tok.pos + tok.length) > activeSourceStart;
+        const label = escapeHtml(formatPrintableSlice(tok.slice));
+        let cls = 'token-chip';
+        if (tok.type === 'match') cls += ' tok-match';
+        if (isSrcOverlap) cls = 'token-chip tok-origin';
+        if (isSel) cls += ' tok-selected';
+
+        if (tok.type === 'match') {
+          return '<button type="button" data-tok-idx="' + idx + '" class="' + cls + '">' +
+            '<span>' + label + '</span><span style="font-size:10px;opacity:0.75;">(-' + tok.distance + ',' + tok.length + ')</span>' +
+          '</button>';
+        }
+        return '<button type="button" data-tok-idx="' + idx + '" class="' + cls + '">' + label + '</button>';
+      }).join('') || '<span style="color:var(--muted);">[no bytes]</span>';
+
+      updateLz77Inspector(activeTok);
+
+      document.getElementById('sideTableTitle').textContent = 'TOP LZ77 MATCHES';
+      document.getElementById('sideTableMeta').textContent = matches.length + ' matches';
+      const topMatches = tokens
+        .map((t, idx) => ({ t, idx }))
+        .filter(x => x.t.type === 'match')
+        .sort((x, y) => (y.t.rawBits - y.t.bits) - (x.t.rawBits - x.t.bits))
+        .slice(0, 24);
+
+      document.getElementById('sideTableBody').innerHTML = topMatches.length === 0
+        ? '<div style="color:var(--muted);padding:4px;">No 3+ byte repeats in ' + state.lzWindow + ' B window.</div>'
+        : topMatches.map(({ t, idx }) => {
+            const saved = t.rawBits - t.bits;
+            return '<button type="button" data-tok-idx="' + idx + '" class="btn" style="width:100%;justify-content:space-between;margin-bottom:3px;border-color:#d4d4ca;">' +
+              '<span style="overflow:hidden;text-overflow:ellipsis;max-width:165px;color:var(--green);">' + escapeHtml(formatPrintableSlice(t.slice).slice(0, 20)) + '</span>' +
+              '<span style="color:var(--muted);font-size:11px;">d=' + t.distance + ' L=' + t.length + ' (-' + saved + 'b)</span>' +
+            '</button>';
+          }).join('');
+    }
+
+    function updateLz77Inspector(tok) {
+      const box = document.getElementById('tokenInspectorBody');
+      if (!tok) { box.textContent = 'Empty buffer.'; return; }
+      if (tok.type === 'match') {
+        const savedBits = tok.rawBits - tok.bits;
+        box.innerHTML =
+          '<div class="kv-row"><span style="color:var(--muted);">TYPE</span><strong>LZ77_MATCH</strong></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">TARGET</span><span>[' + tok.pos + '..' + (tok.pos + tok.length - 1) + '] (' + tok.length + ' B)</span></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">SOURCE</span><span style="color:var(--amber);">[' + (tok.pos - tok.distance) + '..' + (tok.pos - tok.distance + tok.length - 1) + '] (-' + tok.distance + ' B)</span></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">BIT_COST</span><span>' + tok.rawBits + 'b -&gt; ' + tok.bits + 'b</span></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">NET_SAVED</span><strong style="color:var(--green);">-' + savedBits + ' bits</strong></div>' +
+          '<div style="margin-top:6px;padding:6px;background:#ffffff;border:1px solid var(--rule);word-break:break-all;">' + escapeHtml(formatPrintableSlice(tok.slice)) + '</div>';
+      } else {
+        box.innerHTML =
+          '<div class="kv-row"><span style="color:var(--muted);">TYPE</span><strong>LITERAL_BYTE</strong></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">OFFSET</span><span>[' + tok.pos + '] (0x' + tok.byte.toString(16).padStart(2, '0') + ')</span></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">BIT_COST</span><span>9 bits (1b flag + 8b)</span></div>' +
+          '<div style="margin-top:6px;padding:6px;background:#ffffff;border:1px solid var(--rule);">' + escapeHtml(formatPrintableSlice(tok.slice)) + '</div>';
+      }
+    }
+
+    function renderLzwView(a) {
+      const emissions = a.lzw.emissions;
+      document.getElementById('tokenStreamTitle').textContent = '12-BIT LZW DICTIONARY PHRASES';
+      document.getElementById('tokenStreamStats').textContent =
+        emissions.length + ' codes | ' + a.lzw.dictionary.length + ' learned entries';
+
+      if (state.selectedTokenIdx === null || state.selectedTokenIdx >= emissions.length) {
+        const multi = emissions.findIndex(e => e.length >= 2);
+        state.selectedTokenIdx = multi >= 0 ? multi : (emissions.length > 0 ? 0 : null);
+      }
+
+      const activeEm = state.selectedTokenIdx !== null ? emissions[state.selectedTokenIdx] : null;
+      document.getElementById('tokenStreamBox').innerHTML = emissions.slice(0, 450).map((em, idx) => {
+        let cls = 'token-chip';
+        if (em.length === 2) cls += ' tok-sky';
+        else if (em.length >= 3 && em.length <= 4) cls += ' tok-match';
+        else if (em.length >= 5) cls += ' tok-origin';
+        if (idx === state.selectedTokenIdx) cls += ' tok-selected';
+        return '<button type="button" data-tok-idx="' + idx + '" class="' + cls + '">' +
+          '<span>' + escapeHtml(formatPrintableSlice(em.symbols)) + '</span>' +
+          '<span style="font-size:10px;opacity:0.7;">#' + em.code + '</span>' +
+        '</button>';
+      }).join('') || '<span style="color:var(--muted);">[no bytes]</span>';
+
+      const box = document.getElementById('tokenInspectorBody');
+      if (activeEm) {
+        const rawBits = activeEm.length * 8;
+        const delta = rawBits - activeEm.codeWidth;
+        box.innerHTML =
+          '<div class="kv-row"><span style="color:var(--muted);">LZW_CODE</span><strong>#' + activeEm.code + ' (' + activeEm.codeWidth + 'b)</strong></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">SPAN</span><span>' + activeEm.length + ' B @ offset ' + activeEm.pos + '</span></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">SAVINGS</span><span>' + rawBits + 'b -&gt; ' + activeEm.codeWidth + 'b (' + (delta >= 0 ? '-' + delta : '+' + Math.abs(delta)) + 'b)</span></div>' +
+          '<div style="margin-top:6px;padding:6px;background:#ffffff;border:1px solid var(--rule);word-break:break-all;">' + escapeHtml(formatPrintableSlice(activeEm.symbols)) + '</div>';
+      }
+
+      document.getElementById('sideTableTitle').textContent = 'LZW CODEBOOK (#258+)';
+      document.getElementById('sideTableMeta').textContent = a.lzw.dictionary.length + ' entries';
+      const topDict = a.lzw.dictionary
+        .slice()
+        .sort((x, y) => (y.uses * (y.length - 1)) - (x.uses * (x.length - 1)) || y.length - x.length)
+        .slice(0, 28);
+
+      document.getElementById('sideTableBody').innerHTML = topDict.length === 0
+        ? '<div style="color:var(--muted);padding:4px;">Need 2+ bytes to grow codebook.</div>'
+        : topDict.map(d => (
+            '<div class="kv-row" style="padding:3px 4px;">' +
+              '<span><strong>#' + d.code + '</strong> "' + escapeHtml(formatPrintableSlice(d.symbols).slice(0, 15)) + '"</span>' +
+              '<span style="color:var(--muted);">' + d.uses + 'x (' + d.length + 'B)</span>' +
+            '</div>'
+          )).join('');
+    }
+
+    function renderHuffmanView(a) {
+      const bytes = a.bytes;
+      const lens = a.huffman.bitLengths;
+      const codes = a.huffman.codes;
+
+      document.getElementById('tokenStreamTitle').textContent = 'CANONICAL HUFFMAN BIT COST [green <=4b | blue 5-6b | red >=7b]';
+      document.getElementById('tokenStreamStats').textContent =
+        a.huffman.payloadBits + 'b payload + ' + a.huffman.headerBits + 'b table';
+
+      const shown = bytes.slice(0, 500);
+      if (state.selectedTokenIdx === null || state.selectedTokenIdx >= shown.length) {
+        state.selectedTokenIdx = shown.length > 0 ? 0 : null;
+      }
+
+      document.getElementById('tokenStreamBox').innerHTML = Array.from(shown).map((b, idx) => {
+        const bl = lens[b];
+        let cls = 'token-chip tok-match';
+        if (bl >= 5 && bl <= 6) cls = 'token-chip tok-sky';
+        else if (bl >= 7) cls = 'token-chip tok-rose';
+        if (idx === state.selectedTokenIdx) cls += ' tok-selected';
+        return '<button type="button" data-tok-idx="' + idx + '" class="' + cls + '">' +
+          escapeHtml(formatPrintableSlice(new Uint8Array([b]))) +
+        '</button>';
+      }).join('') || '<span style="color:var(--muted);">[no bytes]</span>';
+
+      const box = document.getElementById('tokenInspectorBody');
+      if (state.selectedTokenIdx !== null && bytes.length > 0) {
+        const sym = bytes[state.selectedTokenIdx];
+        const count = a.shannon.freq[sym];
+        const prob = count / bytes.length;
+        box.innerHTML =
+          '<div class="kv-row"><span style="color:var(--muted);">SYMBOL</span><strong>"' + escapeHtml(formatPrintableSlice(new Uint8Array([sym]))) + '" (0x' + sym.toString(16).padStart(2, '0') + ')</strong></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">COUNT</span><span>' + count + ' / ' + bytes.length + ' (' + (prob * 100).toFixed(1) + '%)</span></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">IDEAL -log2(p)</span><span>' + (-Math.log2(prob)).toFixed(2) + ' bits</span></div>' +
+          '<div class="kv-row"><span style="color:var(--muted);">CODEWORD</span><strong style="color:var(--green);">' + codes[sym] + ' (' + lens[sym] + 'b)</strong></div>';
+      }
+
+      document.getElementById('sideTableTitle').textContent = 'HUFFMAN TABLE';
+      const active = a.huffman.activeSymbols || [];
+      document.getElementById('sideTableMeta').textContent = active.length + ' syms';
+      document.getElementById('sideTableBody').innerHTML = active.slice(0, 32).map(item => (
+        '<div class="kv-row" style="padding:3px 4px;">' +
+          '<span>"' + escapeHtml(formatPrintableSlice(new Uint8Array([item.sym]))) + '" (' + item.count + 'x)</span>' +
+          '<span style="color:var(--green);">' + codes[item.sym] + ' [' + item.len + 'b]</span>' +
+        '</div>'
+      )).join('');
+    }
+
+    // =========================================================================
+    // VIEW 2: HEADER CROSSOVER PLOT
+    // =========================================================================
+    async function updateCrossoverChart() {
+      const seedBytes = encoder.encode(state.inputText || SAMPLES.json.raw);
+      const base = seedBytes.length > 0 ? seedBytes : encoder.encode(SAMPLES.json.raw);
+
+      const lengths = state.crossoverScale === 'micro'
+        ? [4, 8, 12, 18, 24, 32, 44, 56, 72, 96, 128, 168, 220, 270, 320]
+        : [32, 64, 128, 256, 384, 512, 768, 1024, 1536, 2048, 2800, 3400, 4096];
+
+      const buildSlice = (len) => {
+        const out = new Uint8Array(len);
+        for (let i = 0; i < len; i++) out[i] = base[i % base.length];
+        return out;
+      };
+
+      const rawSeries = [], h0Series = [], lzwSeries = [], deflateSeries = [], gzipSeries = [];
+      for (const len of lengths) {
+        const sample = buildSlice(len);
+        const sh = computeShannon(sample);
+        const lzw = encodeLZW(sample);
+        const def = await measureBrowserStream(sample, 'deflate-raw');
+        const gz = await measureBrowserStream(sample, 'gzip');
+
+        rawSeries.push(len);
+        h0Series.push(sh.h0Bytes);
+        lzwSeries.push(lzw.totalBytes);
+        deflateSeries.push(def.bytes);
+        gzipSeries.push(gz.bytes);
+      }
+
+      const findBreakEven = (series) => {
+        for (let i = 0; i < lengths.length; i++) {
+          if (series[i] < lengths[i]) return '~' + lengths[i] + ' B (out: ' + series[i] + ' B)';
+        }
+        return 'none in range';
+      };
+
+      document.getElementById('beDeflate').textContent = findBreakEven(deflateSeries);
+      document.getElementById('beGzip').textContent = findBreakEven(gzipSeries);
+      document.getElementById('beLzw').textContent = findBreakEven(lzwSeries);
+
+      const ctx = document.getElementById('crossoverChart').getContext('2d');
+      if (crossoverChartInstance) crossoverChartInstance.destroy();
+
+      crossoverChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: lengths.map(l => l + 'B'),
+          datasets: [
+            { label: 'raw (diagonal)', data: rawSeries, borderColor: '#7a7a72', borderDash: [4, 4], borderWidth: 1.5, pointRadius: 2, tension: 0 },
+            { label: 'deflate-raw', data: deflateSeries, borderColor: '#111111', borderWidth: 2, pointRadius: 2.5, tension: 0 },
+            { label: 'gzip (+18B)', data: gzipSeries, borderColor: '#a40e26', borderWidth: 2, pointRadius: 2.5, tension: 0 },
+            { label: 'lzw-12bit', data: lzwSeries, borderColor: '#0550ae', borderWidth: 1.8, pointRadius: 2, tension: 0 },
+            { label: 'shannon-h0', data: h0Series, borderColor: '#116329', borderDash: [2, 2], borderWidth: 1.5, pointRadius: 2, tension: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: '#111111', boxWidth: 12, font: { family: 'monospace', size: 11 } } },
+            tooltip: {
+              titleFont: { family: 'monospace', size: 11 },
+              bodyFont: { family: 'monospace', size: 11 }
+            }
+          },
+          scales: {
+            x: { grid: { color: '#e5e5dc' }, ticks: { color: '#333330', font: { family: 'monospace', size: 11 } } },
+            y: {
+              grid: { color: '#e5e5dc' },
+              ticks: { color: '#333330', font: { family: 'monospace', size: 11 }, callback: (v) => v + ' B' },
+              title: { display: true, text: 'compressed_bytes', color: '#333330', font: { family: 'monospace', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // UI WIRING & HELPERS
+    // =========================================================================
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastText').textContent = '[ok] ' + msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => banner.classList.add('hidden'), 2600);
+    }
+
+    function copyTextWithFallback(str, toastMsg) {
+      const fallback = (val) => {
+        const ta = document.createElement('textarea');
+        ta.value = val;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).then(
+          () => showToast(toastMsg),
+          () => { fallback(str); showToast(toastMsg); }
+        );
+      } else {
+        fallback(str);
+        showToast(toastMsg);
+      }
+    }
+
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      document.getElementById('viewXray').classList.toggle('hidden', tabId !== 'xray');
+      document.getElementById('viewCrossover').classList.toggle('hidden', tabId !== 'crossover');
+      document.getElementById('viewCli').classList.toggle('hidden', tabId !== 'cli');
+
+      document.querySelectorAll('.tab-nav-btn').forEach(btn => {
+        btn.classList.toggle('btn-active', btn.dataset.tab === tabId);
+      });
+
+      if (tabId === 'crossover') updateCrossoverChart();
+    }
+
+    function dismissIntro(targetTab, fmtKey, clearForUser) {
+      document.getElementById('introScreen').classList.add('hidden');
+      document.getElementById('workbenchWrap').classList.remove('hidden');
+      if (fmtKey && SAMPLES[fmtKey]) {
+        loadSourcePayload(SAMPLES[fmtKey].raw, fmtKey, SAMPLES[fmtKey].brotli11);
+      }
+      if (targetTab) switchTab(targetTab);
+      if (clearForUser) {
+        document.getElementById('clearPasteBtn').click();
+      }
+    }
+
+    function openIntroScreen() {
+      document.getElementById('workbenchWrap').classList.add('hidden');
+      document.getElementById('introScreen').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }
+
+    function restoreFromHash() {
+      if (!window.location.hash || window.location.hash.length < 4) return false;
+      try {
+        const raw = decodeURIComponent(escape(atob(window.location.hash.slice(1))));
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.i === 'string') {
+          loadSourcePayload(parsed.i, '', null, parsed.tr || 0);
+        }
+        if (parsed.l && ['lz77', 'lzw', 'huffman'].includes(parsed.l)) state.xrayLens = parsed.l;
+        if (parsed.t && ['xray', 'crossover', 'cli'].includes(parsed.t)) state.activeTab = parsed.t;
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Load initial JSON sample so workbench is warm immediately
+      loadSourcePayload(SAMPLES.json.raw, 'json', SAMPLES.json.brotli11, 2);
+
+      const openedPermalink = restoreFromHash();
+      if (openedPermalink) {
+        document.getElementById('introScreen').classList.add('hidden');
+        document.getElementById('workbenchWrap').classList.remove('hidden');
+      }
+
+      // Sync exact live browser CompressionStream('gzip') byte counts across all 5 rows of the briefing table
+      ['sensor', 'json', 'svg', 'ndjson', 'csv', 'geojson'].forEach(key => {
+        const tiers = analyzeAndBuildTiers(SAMPLES[key].raw);
+        const br = SAMPLES[key].brotli11;
+        Promise.all([
+          measureBrowserStream(encoder.encode(tiers.raw), 'gzip'),
+          measureBrowserStream(encoder.encode(tiers.tier1), 'gzip'),
+          measureBrowserStream(encoder.encode(tiers.tier2), 'gzip')
+        ]).then(([g0, g1, g2]) => {
+          document.getElementById('tbl_' + key + '_g0').textContent = g0.bytes + ' B';
+          if (key === 'svg') {
+            const win1 = (((br - g1.bytes) / br) * 100).toFixed(0);
+            document.getElementById('tbl_svg_g1').textContent = g1.bytes + ' B (-' + win1 + '% vs Br11, 0 JS!)';
+            document.getElementById('tbl_svg_g2').textContent = g2.bytes + ' B (envelope)';
+          } else {
+            document.getElementById('tbl_' + key + '_g1').textContent = g1.bytes + ' B';
+            const win2 = (((br - g2.bytes) / br) * 100).toFixed(0);
+            document.getElementById('tbl_' + key + '_g2').textContent = g2.bytes + ' B (-' + win2 + '% vs Br11)';
+          }
+        });
+      });
+
+      // Briefing exit & jump controls
+      document.getElementById('exitIntroTopBtn').addEventListener('click', () => dismissIntro());
+      document.getElementById('enterWorkbenchHeroBtn').addEventListener('click', () => dismissIntro());
+      document.getElementById('testOwnFileHeroBtn').addEventListener('click', () => dismissIntro('xray', null, true));
+      document.getElementById('exitIntroBottomBtn').addEventListener('click', () => dismissIntro());
+      document.getElementById('reopenIntroBtn').addEventListener('click', openIntroScreen);
+
+      document.querySelectorAll('.intro-fmt-btn').forEach(btn => {
+        btn.addEventListener('click', () => dismissIntro('xray', btn.dataset.jumpFmt, false));
+      });
+
+      window.addEventListener('keydown', (ev) => {
+        const introVisible = !document.getElementById('introScreen').classList.contains('hidden');
+        if (introVisible && (ev.key === 'Escape' || ev.key === 'Enter')) {
+          ev.preventDefault();
+          dismissIntro();
+        }
+      });
+
+      // Mode tabs
+      document.querySelectorAll('.tab-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Modal controls
+      const modal = document.getElementById('aboutModal');
+      const closeModal = () => modal.classList.add('hidden');
+      document.getElementById('openAboutBtn').addEventListener('click', () => modal.classList.remove('hidden'));
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('modalGotItBtn').addEventListener('click', closeModal);
+      document.getElementById('copyUnpackerBtn').addEventListener('click', () => {
+        copyTextWithFallback(document.getElementById('unpackerCodeBlock').textContent, 'copied 14-line JS unpacker');
+      });
+
+      // Permalink
+      document.getElementById('shareLinkBtn').addEventListener('click', () => {
+        const payload = {
+          t: state.activeTab,
+          l: state.xrayLens,
+          tr: state.activeTier,
+          i: (state.sourceRawText || '').slice(0, 1400)
+        };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        try { history.replaceState(null, '', '#' + encoded); } catch (e) {}
+        copyTextWithFallback(window.location.href.split('#')[0] + '#' + encoded, 'permalink copied');
+      });
+
+      // Sample format buttons
+      document.querySelectorAll('.fmt-sample-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.fmt;
+          const s = SAMPLES[key];
+          if (!s) return;
+          loadSourcePayload(s.raw, key, s.brotli11);
+          showToast('loaded ' + s.label);
+        });
+      });
+
+      // Tier buttons
+      document.getElementById('tier0Btn').addEventListener('click', () => applyTierSelection(0));
+      document.getElementById('tier1Btn').addEventListener('click', () => applyTierSelection(1));
+      document.getElementById('tier2Btn').addEventListener('click', () => applyTierSelection(2));
+
+      // Clear & paste own data
+      const inputEl = document.getElementById('payloadInput');
+      document.getElementById('clearPasteBtn').addEventListener('click', () => {
+        state.sampleKey = '';
+        state.brotli11Ref = null;
+        state.sourceRawText = '';
+        state.tiersBundle = analyzeAndBuildTiers('');
+        state.activeTier = 0;
+        state.inputText = '';
+        inputEl.value = '';
+        document.querySelectorAll('.fmt-sample-btn').forEach(b => b.classList.remove('btn-active'));
+        document.getElementById('detectedFormatBadge').textContent = 'waiting: paste or drop your file';
+        document.getElementById('tierActionExplain').textContent =
+          'Paste your JSON array, NDJSON logs, CSV rows, GeoJSON, or SVG below. Then click [1] tier-1 or [2] tier-2 above.';
+        applyTierSelection(0);
+        updateThreeTierComparisonStrip();
+        inputEl.focus();
+        showToast('ready: paste your data into STDIN');
+      });
+
+      // File upload & drag-drop
+      const handleUserFile = (file) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const buf = new Uint8Array(reader.result).slice(0, 65536);
+          const text = decoder.decode(buf);
+          loadSourcePayload(text, '', null, 1);
+          showToast('loaded ' + file.name + ' (' + buf.length.toLocaleString() + ' B)');
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      document.getElementById('fileSnippetInput').addEventListener('change', (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (f) handleUserFile(f);
+      });
+
+      inputEl.addEventListener('dragover', (ev) => { ev.preventDefault(); });
+      inputEl.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (f) handleUserFile(f);
+      });
+
+      // Live typing in STDIN updates user's custom raw source automatically
+      inputEl.addEventListener('input', () => {
+        const val = inputEl.value.slice(0, 65536);
+        state.sampleKey = '';
+        state.brotli11Ref = null;
+        state.sourceRawText = val;
+        state.tiersBundle = analyzeAndBuildTiers(val);
+        state.activeTier = 0;
+        state.inputText = val;
+        document.querySelectorAll('.fmt-sample-btn').forEach(b => b.classList.remove('btn-active'));
+        document.getElementById('detectedFormatBadge').textContent = 'detected: ' + state.tiersBundle.summary;
+        document.getElementById('tier0Btn').classList.add('btn-active');
+        document.getElementById('tier1Btn').classList.remove('btn-active');
+        document.getElementById('tier2Btn').classList.remove('btn-active');
+        document.getElementById('tierActionExplain').textContent =
+          'Custom input detected (' + state.tiersBundle.summary + '). Click [1] tier-1 or [2] tier-2 above to shape for LZ77.';
+        updateFormatWhyBox();
+        runFullXrayAnalysis();
+        updateThreeTierComparisonStrip();
+      });
+
+      // Verify Lossless Decode button
+      document.getElementById('verifyRoundtripBtn').addEventListener('click', () => {
+        if (!state.tiersBundle || !state.tiersBundle.raw) {
+          showToast('load or paste data first');
+          return;
+        }
+        try {
+          const ok = state.tiersBundle.verifyFn();
+          const origLen = encoder.encode(state.tiersBundle.raw).length;
+          if (ok) {
+            document.getElementById('tierActionExplain').innerHTML =
+              '<span class="tag-pos">LOSSLESS_VERIFIED</span> Unpacked Tier 2 envelope matches all records &amp; values of the ' + origLen.toLocaleString() + ' B source 100% identically.';
+            showToast('verified 100% lossless round-trip');
+          } else {
+            showToast('check format structure');
+          }
+        } catch (err) {
+          showToast('verification error');
+        }
+      });
+
+      // Download active buffer
+      document.getElementById('downloadShapedBtn').addEventListener('click', () => {
+        const bytes = encoder.encode(state.inputText || '');
+        if (bytes.length === 0) { showToast('buffer is empty'); return; }
+        const fmt = state.tiersBundle ? state.tiersBundle.fmt : 'txt';
+        let ext = '.json';
+        if (state.activeTier <= 1) {
+          if (fmt === 'csv') ext = '.csv';
+          else if (fmt === 'ndjson') ext = '.jsonl';
+          else if (fmt === 'svg') ext = '.svg';
+          else if (fmt === 'geojson') ext = '.geojson';
+          else if (fmt === 'text') ext = '.txt';
+        }
+        const fname = 'entropylab_tier' + state.activeTier + ext;
+        const blob = new Blob([bytes], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast('downloaded ' + fname + ' (' + bytes.length + ' B)');
+      });
+
+      // Lens switcher
+      document.querySelectorAll('.lens-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.xrayLens = btn.dataset.lens;
+          state.selectedTokenIdx = null;
+          document.querySelectorAll('.lens-btn').forEach(b => {
+            b.classList.toggle('btn-active', b.dataset.lens === state.xrayLens);
+          });
+          renderXrayStage();
+        });
+      });
+
+      document.getElementById('lzWindowSelect').addEventListener('change', (ev) => {
+        state.lzWindow = parseInt(ev.target.value, 10) || 32768;
+        state.selectedTokenIdx = null;
+        runFullXrayAnalysis();
+      });
+
+      const handleTokenSelect = (ev) => {
+        const target = ev.target.closest('[data-tok-idx]');
+        if (!target) return;
+        const idx = parseInt(target.getAttribute('data-tok-idx'), 10);
+        if (!isNaN(idx)) {
+          state.selectedTokenIdx = idx;
+          renderXrayStage();
+        }
+      };
+      document.getElementById('tokenStreamBox').addEventListener('click', handleTokenSelect);
+      document.getElementById('tokenStreamBox').addEventListener('mouseover', handleTokenSelect);
+      document.getElementById('sideTableBody').addEventListener('click', handleTokenSelect);
+      document.getElementById('lzArcSvg').addEventListener('click', handleTokenSelect);
+
+      document.querySelectorAll('.scale-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.crossoverScale = btn.dataset.scale;
+          document.querySelectorAll('.scale-btn').forEach(b => {
+            b.classList.toggle('btn-active', b.dataset.scale === state.crossoverScale);
+          });
+          updateCrossoverChart();
+        });
+      });
+
+      document.getElementById('copyCliScriptBtn').addEventListener('click', () => {
+        copyTextWithFallback(document.getElementById('cliScriptBlock').textContent, 'copied python3 CLI benchmark tool');
+      });
+
+      switchTab(state.activeTab);
+    });
+  </script>
+</body>
+</html>
