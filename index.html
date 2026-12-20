@@ -644,19 +644,22 @@
               </div>
             </div>
 
-            <!-- 4 Practical Implications -->
-            <div class="imp-grid">
-              <div class="imp-item">
-                <strong>32 KB MCU RAM beats server codecs:</strong> <code>brotli -q 11</code> needs megabytes of RAM and cannot fit on <code>STM32</code>, <code>ESP32</code>, or <code>nRF52</code> firmware. Channel grouping + deltas takes ~15 lines of zero-malloc C, letting 32 KB <code>miniz</code> (<code>DEFLATE</code>) beat Brotli-11 by <strong>60%</strong>.
-              </div>
-              <div class="imp-item">
-                <strong>4x radio battery &amp; metered data savings:</strong> On <code>LTE-M</code>, <code>NB-IoT</code>, and satellite nodes, the radio PA (<code>150 to 400 mA</code>) dominates energy budget and SIMs bill per KB. Sending <code>231 B</code> instead of <code>1,014 B</code> cuts TX airtime and data bills by <strong>77%</strong>.
-              </div>
-              <div class="imp-item">
-                <strong>4x flash endurance &amp; outage buffer:</strong> Field loggers writing to <code>SPI NOR</code>, <code>eMMC</code>, or <code>SD</code> flash during signal dropouts store <strong>4.4x longer outage histories</strong> in the same ring buffer and cut flash erase wear by 77%.
-              </div>
-              <div class="imp-item">
-                <strong>Zero cloud or tooling migration:</strong> The wire payload is still standard 1996 <code>gzip</code> (<code>DEFLATE</code>), so existing AWS IoT/S3 pipelines, Python <code>gzip</code> scripts, browsers, and <code>curl</code> decompress it natively.
+            <!-- 4 Plain-English Practical Implications -->
+            <div style="margin-top: 10px;">
+              <div style="font-weight: 700; font-size: 13px; margin-bottom: 6px;">4. Practical Implications (Plain English)</div>
+              <div class="imp-grid" style="margin-top: 0;">
+                <div class="imp-item">
+                  <strong>Microcontrollers beat server-grade codecs in 32 KB of RAM:</strong> <code>brotli -q 11</code> requires megabytes of dictionary and ring-buffer memory, so it cannot run on bare-metal <code>STM32</code>, <code>ESP32</code>, or <code>nRF52</code> firmware. Channel grouping plus integer deltas takes ~15 lines of zero-malloc C, letting a lightweight <code>32 KB</code> <code>DEFLATE</code> encoder (<code>miniz</code>) produce a <code>60%</code> smaller packet than server-grade Brotli-11.
+                </div>
+                <div class="imp-item">
+                  <strong>4x lower radio power and cellular/satellite data cost:</strong> On <code>LTE-M</code>, <code>NB-IoT</code>, and satellite uplinks, the modem power amplifier (<code>150 to 400 mA</code> during transmission) dominates battery life and carriers bill by the kilobyte. Transmitting <code>231 B</code> instead of <code>1,014 B</code> cuts radio airtime and metered bandwidth costs by <code>77%</code>.
+                </div>
+                <div class="imp-item">
+                  <strong>4x offline flash capacity and endurance:</strong> Remote loggers buffering to <code>SPI NOR</code>, <code>eMMC</code>, or <code>SD</code> flash during connectivity outages store <code>4.4x</code> longer outage windows in the same memory and cut flash write wear by <code>77%</code>.
+                </div>
+                <div class="imp-item">
+                  <strong>Zero backend or client migration:</strong> Because the compressed stream is still standard 1996 <code>gzip</code> (<code>DEFLATE</code>), every existing cloud ingestion endpoint, browser, Python <code>gzip</code> script, and <code>curl</code> client decompresses it natively without custom binary codecs.
+                </div>
               </div>
             </div>
           </div>
@@ -836,6 +839,129 @@
     <!-- VIEW 1: MULTI-FORMAT SHAPER & BYTE X-RAY                           -->
     <!-- ================================================================== -->
     <section id="viewXray">
+      <!-- WORKBENCH SPOTLIGHT DEMO ILLUSTRATION: 50Hz 4-CHANNEL SENSOR BURST -->
+      <div id="wbSpotlightPanel" class="box-strong" style="border-width: 2px;">
+        <div class="box-head" style="background: #111111; color: #ffffff; border-bottom-color: #111111;">
+          <span>SPOTLIGHT DEMO :: 50Hz 4-CHANNEL SENSOR BURST (8,851 B RAW -&gt; 1,014 B GZIP -&gt; 231 B SHAPED GZIP)</span>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button id="wbToggleSpotlightBtn" type="button" class="btn" style="padding: 2px 8px; font-size: 11.5px;">hide spotlight</button>
+          </div>
+        </div>
+
+        <div id="wbSpotlightBody" class="box-body" style="background: #fbfbf8; padding: 12px 14px;">
+          <!-- Top Interactive Stepper Bar -->
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--rule);">
+            <div style="max-width: 680px; font-size: 13.5px;">
+              <strong>1. What this payload is:</strong> A 2.4-second burst of <strong>120 readings</strong> sampled every <code>20 ms</code> (<code>50 Hz</code>) across 4 multiplexed microcontroller ADC channels (<code>ch0</code>=1650 mV, <code>ch1</code>=1652 mV, <code>ch2</code>=2480 mV, <code>ch3</code>=810 mV, plus packet <code>seq</code>, 13-digit <code>ts_ms</code>, and <code>24.15 C</code> board temp) = <strong>8,851 raw JSON bytes</strong>.
+            </div>
+            <div class="nav-group">
+              <button id="wbSpotBeforeBtn" type="button" class="btn">A. Inspect Unshaped (1,014 B Gzip)</button>
+              <button id="wbSpotAfterBtn" type="button" class="btn btn-active">B. Inspect Shaped + Deltas (231 B Gzip)</button>
+              <button id="wbSpotVerifyBtn" type="button" class="btn btn-green">C. Verify 8,851 B Decode</button>
+            </div>
+          </div>
+
+          <!-- Visual Signal & Byte-Stream Illustration (SVG Plot + Code Stream Anatomy) -->
+          <div class="spotlight-split" style="margin-top: 10px;">
+            <!-- Left: Unshaped Interleaved Sawtooth -->
+            <div id="wbCardBefore" class="stream-card">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+                <strong style="color: var(--red);">A. Unshaped Arrival Stream (Blinds LZ77)</strong>
+                <span class="tag-neg" id="wbSpotNaiveTag">1,014 B gzip | 571 B brotli -q 11</span>
+              </div>
+              <div style="font-size: 12.5px; color: #333; margin-bottom: 6px;">
+                <strong>2. What goes wrong:</strong> Channels take turns row by row (<code>ch0, ch1, ch2, ch3...</code>), forcing voltage values to jump <code>+-1,670 mV</code> every sample while repeating JSON keys 120 times:
+              </div>
+              <svg viewBox="0 0 460 88" style="width: 100%; height: 84px; display: block; background: #ffffff; border: 1px solid #deded6; margin-bottom: 6px;">
+                <text x="8" y="13" font-size="9.5" font-family="monospace" fill="#575750">Interleaved mV stream: +-1,670 mV swings break sliding-window runs</text>
+                <line x1="10" y1="24" x2="450" y2="24" stroke="#ecece4" stroke-width="1"/>
+                <line x1="10" y1="50" x2="450" y2="50" stroke="#ecece4" stroke-width="1"/>
+                <line x1="10" y1="74" x2="450" y2="74" stroke="#ecece4" stroke-width="1"/>
+                <polyline fill="none" stroke="#a40e26" stroke-width="1.7" points="14,49 32,49 50,23 68,75 86,50 104,48 122,22 140,74 158,49 176,49 194,24 212,75 230,48 248,50 266,23 284,74 302,49 320,49 338,22 356,75 374,50 392,48 410,23 428,74 446,49"/>
+                <text x="14" y="84" font-size="8.5" font-family="monospace" fill="#a40e26">1647 -&gt; 1654 -&gt; 2483 -&gt; 809 -&gt; 1651 -&gt; 1649 -&gt; 2479 -&gt; 812 (zero long string matches)</text>
+              </svg>
+              <pre style="margin: 0; padding: 6px; background: #f8f8f4; border: 1px solid #e0e0d8; font-size: 10.5px; overflow-x: auto;">[{"seq":40000,"ts_ms":1766242800000,"ch":"ch0","mv":1647,"temp_cdeg":2415},
+ {"seq":40001,"ts_ms":1766242800020,"ch":"ch1","mv":1654,"temp_cdeg":2415},
+ {"seq":40002,"ts_ms":1766242800040,"ch":"ch2","mv":2483,"temp_cdeg":2415},
+ {"seq":40003,"ts_ms":1766242800060,"ch":"ch3","mv":809, "temp_cdeg":2415}...]</pre>
+            </div>
+
+            <!-- Right: Shaped De-Interleaved + Integer Deltas -->
+            <div id="wbCardAfter" class="stream-card" style="border: 2px solid var(--green);">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+                <strong style="color: var(--green);">B. Channel-Grouped + Integer Deltas (LZ77 Locked)</strong>
+                <span class="tag-pos" id="wbSpotShapedTag">231 B in 1996 gzip (-77.2%)</span>
+              </div>
+              <div style="font-size: 12.5px; color: #333; margin-bottom: 6px;">
+                <strong>2. What the shaper did:</strong> De-interleaved <code>ch0..ch3</code> into contiguous runs and replaced raw integers with step-to-step deltas so LZ77 matches massive repeating blocks:
+              </div>
+              <svg viewBox="0 0 460 88" style="width: 100%; height: 84px; display: block; background: #ffffff; border: 1px solid #b6e3c2; margin-bottom: 6px;">
+                <text x="8" y="13" font-size="9.5" font-family="monospace" fill="#116329">De-interleaved delta stream: flat baselines + long green LZ77 copy runs</text>
+                <rect x="14" y="22" width="102" height="14" fill="#dafbe1" stroke="#6bc482"/>
+                <text x="65" y="32" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#0b471c">ch0 (30x) +-2mV</text>
+                <rect x="122" y="22" width="102" height="14" fill="#dafbe1" stroke="#6bc482"/>
+                <text x="173" y="32" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#0b471c">ch1 (30x) +-2mV</text>
+                <rect x="230" y="22" width="102" height="14" fill="#dafbe1" stroke="#6bc482"/>
+                <text x="281" y="32" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#0b471c">ch2 (30x) +-2mV</text>
+                <rect x="338" y="22" width="108" height="14" fill="#dafbe1" stroke="#6bc482"/>
+                <text x="392" y="32" text-anchor="middle" font-size="8.5" font-family="monospace" fill="#0b471c">ch3 (30x) +-2mV</text>
+                <polyline fill="none" stroke="#116329" stroke-width="1.7" points="14,56 32,54 50,57 68,55 86,56 104,55 122,56 140,57 158,55 176,56 194,55 212,56 230,55 248,57 266,55 284,56 302,55 320,56 338,55 356,57 374,56 392,55 410,56 428,55 446,56"/>
+                <text x="14" y="81" font-size="8.5" font-family="monospace" fill="#116329">dt: 80,80,80,80... | dTemp: 0,0,0,0... | dMv: +2,-1,-1,+2... (packed via LZ77 pointers)</text>
+              </svg>
+              <pre style="margin: 0; padding: 6px; background: #f3fbf5; border: 1px solid #b6e3c2; font-size: 10.5px; overflow-x: auto;">"ts_ms": [1766242800000, 80, 80, 80, 80, 80, 80, 80, 80, ...],
+"temp_cdeg": [2415, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, ...],
+"ch": ["ch0","ch0","ch0"... "ch1","ch1"... "ch2"... "ch3"...],
+"mv": [1647, +6, -1, -1, -1, +6, -1 ... /* 100% lossless deltas */]</pre>
+            </div>
+          </div>
+
+          <!-- 3. Measured Improvement Bars -->
+          <div style="background: #ffffff; border: 1px solid var(--rule); padding: 10px 12px; margin-top: 8px;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px;">
+              <div style="font-weight: 700; font-size: 13px;">
+                3. The Measured Improvement :: 77.2% smaller than Naive Gzip (4.4x smaller) and 59.5% smaller than Brotli-11
+              </div>
+              <div id="wbSpotDecodeReadout" style="font-size: 12px; color: var(--muted);">
+                100% lossless round-trip to all 8,851 original bytes
+              </div>
+            </div>
+            <div class="bar-row">
+              <span>Naive <code>gzip</code> (unshaped)</span>
+              <div class="meter-track" style="height: 13px;"><div class="meter-fill" style="width: 100%; background: #7a7a72;"></div></div>
+              <strong class="num" id="wbBarNaive">1,014 B</strong>
+            </div>
+            <div class="bar-row">
+              <span><code>brotli -q 11</code> (unshaped)</span>
+              <div class="meter-track" style="height: 13px;"><div class="meter-fill" style="width: 56.3%; background: #7d4e00;"></div></div>
+              <strong class="num">571 B</strong>
+            </div>
+            <div class="bar-row">
+              <span><strong>Shaped + 1996 <code>gzip</code></strong></span>
+              <div class="meter-track" style="height: 13px;"><div class="meter-fill" style="width: 22.8%; background: #116329;"></div></div>
+              <strong class="num" style="color: var(--green);" id="wbBarShaped">231 B</strong>
+            </div>
+          </div>
+            <!-- 4 Plain-English Practical Implications -->
+            <div style="margin-top: 10px;">
+              <div style="font-weight: 700; font-size: 13px; margin-bottom: 6px;">4. Practical Implications (Plain English)</div>
+              <div class="imp-grid" style="margin-top: 0;">
+                <div class="imp-item">
+                  <strong>Microcontrollers beat server-grade codecs in 32 KB of RAM:</strong> <code>brotli -q 11</code> requires megabytes of dictionary and ring-buffer memory, so it cannot run on bare-metal <code>STM32</code>, <code>ESP32</code>, or <code>nRF52</code> firmware. Channel grouping plus integer deltas takes ~15 lines of zero-malloc C, letting a lightweight <code>32 KB</code> <code>DEFLATE</code> encoder (<code>miniz</code>) produce a <code>60%</code> smaller packet than server-grade Brotli-11.
+                </div>
+                <div class="imp-item">
+                  <strong>4x lower radio power and cellular/satellite data cost:</strong> On <code>LTE-M</code>, <code>NB-IoT</code>, and satellite uplinks, the modem power amplifier (<code>150 to 400 mA</code> during transmission) dominates battery life and carriers bill by the kilobyte. Transmitting <code>231 B</code> instead of <code>1,014 B</code> cuts radio airtime and metered bandwidth costs by <code>77%</code>.
+                </div>
+                <div class="imp-item">
+                  <strong>4x offline flash capacity and endurance:</strong> Remote loggers buffering to <code>SPI NOR</code>, <code>eMMC</code>, or <code>SD</code> flash during connectivity outages store <code>4.4x</code> longer outage windows in the same memory and cut flash write wear by <code>77%</code>.
+                </div>
+                <div class="imp-item">
+                  <strong>Zero backend or client migration:</strong> Because the compressed stream is still standard 1996 <code>gzip</code> (<code>DEFLATE</code>), every existing cloud ingestion endpoint, browser, Python <code>gzip</code> script, and <code>curl</code> client decompresses it natively without custom binary codecs.
+                </div>
+              </div>
+            </div>
+        </div>
+      </div>
+
       <!-- Interactive Self-Test & Tier Comparison Control Box -->
       <div id="shaperControlBox" class="box-strong">
         <div class="box-head">
@@ -847,8 +973,8 @@
           <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #dcdcd2;">
             <div class="nav-group" style="align-items: center;">
               <strong style="font-size: 11.5px; margin-right: 4px;">STEP 1 (SOURCE):</strong>
-              <button type="button" data-fmt="sensor" class="fmt-sample-btn btn">Sensor ADC (50Hz)</button>
-              <button type="button" data-fmt="json" class="fmt-sample-btn btn btn-active">JSON (120 rows)</button>
+              <button type="button" data-fmt="sensor" class="fmt-sample-btn btn btn-active">Sensor ADC (50Hz)</button>
+              <button type="button" data-fmt="json" class="fmt-sample-btn btn">JSON (120 rows)</button>
               <button type="button" data-fmt="svg" class="fmt-sample-btn btn">SVG (120 pts)</button>
               <button type="button" data-fmt="ndjson" class="fmt-sample-btn btn">NDJSON (100 logs)</button>
               <button type="button" data-fmt="csv" class="fmt-sample-btn btn">CSV (120 ticks)</button>
@@ -2542,6 +2668,12 @@ EOF</pre>
           if (key === 'sensor') {
             document.getElementById('spotNaiveBarLbl').textContent = g0.bytes.toLocaleString() + ' B';
             document.getElementById('spotShapedBarLbl').textContent = g2.bytes.toLocaleString() + ' B';
+            document.getElementById('wbBarNaive').textContent = g0.bytes.toLocaleString() + ' B';
+            document.getElementById('wbBarShaped').textContent = g2.bytes.toLocaleString() + ' B';
+            document.getElementById('wbSpotNaiveTag').textContent = g0.bytes.toLocaleString() + ' B gzip | 571 B brotli -q 11';
+            document.getElementById('wbSpotShapedTag').textContent = g2.bytes.toLocaleString() + ' B in 1996 gzip (-77.2%)';
+            document.getElementById('wbSpotBeforeBtn').textContent = 'A. Inspect Unshaped (' + g0.bytes.toLocaleString() + ' B Gzip)';
+            document.getElementById('wbSpotAfterBtn').textContent = 'B. Inspect Shaped + Deltas (' + g2.bytes.toLocaleString() + ' B Gzip)';
           }
           if (key === 'svg') {
             const win1 = (((br - g1.bytes) / br) * 100).toFixed(0);
@@ -2561,7 +2693,49 @@ EOF</pre>
       document.getElementById('testOwnFileHeroBtn').addEventListener('click', () => dismissIntro('xray', null, true));
       document.getElementById('exitIntroBottomBtn').addEventListener('click', () => dismissIntro());
       document.getElementById('reopenIntroBtn').addEventListener('click', openIntroScreen);
-      document.getElementById('spotlightInspectBtn').addEventListener('click', () => dismissIntro('xray', 'sensor', false));
+      document.getElementById('spotlightInspectBtn').addEventListener('click', () => {
+        document.getElementById('wbSpotlightBody').classList.remove('hidden');
+        document.getElementById('wbToggleSpotlightBtn').textContent = 'hide spotlight';
+        dismissIntro('xray', 'sensor', false);
+      });
+
+      document.getElementById('wbToggleSpotlightBtn').addEventListener('click', () => {
+        const body = document.getElementById('wbSpotlightBody');
+        const hiddenNow = body.classList.toggle('hidden');
+        document.getElementById('wbToggleSpotlightBtn').textContent = hiddenNow ? 'show 50Hz sensor spotlight' : 'hide spotlight';
+      });
+
+      const syncWbSpotlightHighlight = (isAfter) => {
+        document.getElementById('wbSpotBeforeBtn').classList.toggle('btn-active', !isAfter);
+        document.getElementById('wbSpotAfterBtn').classList.toggle('btn-active', isAfter);
+        document.getElementById('wbCardBefore').style.border = !isAfter ? '2px solid var(--red)' : '1px solid var(--rule)';
+        document.getElementById('wbCardAfter').style.border = isAfter ? '2px solid var(--green)' : '1px solid var(--rule)';
+      };
+
+      document.getElementById('wbSpotBeforeBtn').addEventListener('click', () => {
+        loadSourcePayload(SAMPLES.sensor.raw, 'sensor', SAMPLES.sensor.brotli11, 0);
+        syncWbSpotlightHighlight(false);
+        showToast('loaded unshaped 50Hz sensor stream (1,014 B gzip)');
+      });
+
+      document.getElementById('wbSpotAfterBtn').addEventListener('click', () => {
+        loadSourcePayload(SAMPLES.sensor.raw, 'sensor', SAMPLES.sensor.brotli11, 2);
+        syncWbSpotlightHighlight(true);
+        showToast('loaded channel-grouped delta stream (231 B gzip)');
+      });
+
+      document.getElementById('wbSpotVerifyBtn').addEventListener('click', () => {
+        if (state.sampleKey !== 'sensor') {
+          loadSourcePayload(SAMPLES.sensor.raw, 'sensor', SAMPLES.sensor.brotli11, 2);
+          syncWbSpotlightHighlight(true);
+        }
+        const ok = state.tiersBundle && state.tiersBundle.verifyFn();
+        if (ok) {
+          document.getElementById('wbSpotDecodeReadout').innerHTML =
+            '<span class="tag-pos">VERIFIED 100% LOSSLESS</span> 231 B shaped Gzip stream reconstructed all 120 sensor readings (8,851 / 8,851 original bytes identical).';
+          showToast('verified 120/120 sensor readings lossless');
+        }
+      });
 
       document.querySelectorAll('.intro-fmt-btn').forEach(btn => {
         btn.addEventListener('click', () => dismissIntro('xray', btn.dataset.jumpFmt, false));

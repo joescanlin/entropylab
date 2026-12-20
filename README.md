@@ -10,7 +10,7 @@ Most pipelines serialize records first and pipe the bytes blindly into `gzip`. W
 
 Sparked by [jordanful/supergif](https://github.com/jordanful/supergif) (which reduced GIF sizes by 26% to 32% inside standard 1989 GIF89a by guiding pixel choices with LZW bit cost), EntropyLab tests that same principle on everyday telemetry and wire formats.
 
-## Spotlight Finding: 50Hz 4-Channel Sensor Burst
+## Spotlight Case Study: 50Hz 4-Channel Sensor Burst
 
 A 2.4-second burst of 120 readings sampled at `50 Hz` across 4 multiplexed microcontroller ADC channels takes `8,851 B` as arrival-ordered JSON:
 
@@ -18,7 +18,12 @@ A 2.4-second burst of 120 readings sampled at `50 Hz` across 4 multiplexed micro
 - **Unshaped JSON + `brotli -q 11`:** `571 B`
 - **Channel-grouped integer deltas + 1996 `gzip`:** `231 B` (`77.2%` smaller than naive `gzip`, `59.5%` smaller than `brotli -q 11`, and `100%` lossless)
 
-Because `brotli -q 11` requires megabytes of ring-buffer RAM, it cannot run on bare-metal `STM32`, `ESP32`, or `nRF52` firmware. De-interleaving channels and taking integer deltas requires ~15 lines of zero-malloc C, enabling a `32 KB` `DEFLATE` encoder (`miniz`) to outperform server-grade `brotli -q 11` by `60%` while cutting cellular/satellite radio TX airtime and flash wear by `4x`.
+### Practical Implications
+
+- **Microcontrollers beat server-grade codecs in 32 KB of RAM:** `brotli -q 11` requires megabytes of dictionary and ring-buffer memory, so it cannot run on bare-metal `STM32`, `ESP32`, or `nRF52` firmware. Channel grouping plus integer deltas takes ~15 lines of zero-malloc C, letting a lightweight `32 KB` `DEFLATE` encoder (`miniz`) produce a `60%` smaller packet than server-grade Brotli-11.
+- **4x lower radio power and cellular/satellite data cost:** On `LTE-M`, `NB-IoT`, and satellite uplinks, the modem power amplifier (`150 to 400 mA` during transmission) dominates battery life and carriers bill by the kilobyte. Transmitting `231 B` instead of `1,014 B` cuts radio airtime and metered bandwidth costs by `77%`.
+- **4x offline flash capacity and endurance:** Remote loggers buffering to `SPI NOR`, `eMMC`, or `SD` flash during connectivity outages store `4.4x` longer outage windows in the same memory and cut flash write wear by `77%`.
+- **Zero backend or client migration:** Because the compressed stream is still standard 1996 `gzip` (`DEFLATE`), every existing cloud ingestion endpoint, browser, Python `gzip` script, and `curl` client decompresses it natively without custom binary codecs.
 
 ## Benchmarks Across 6 Formats (100% Lossless in Tier 2)
 
