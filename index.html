@@ -520,19 +520,27 @@
             <strong>Tier 2 (Reversible LZ77 Envelope, ~14 lines of client JS):</strong> Transposes records into contiguous typed columns and delta-encodes integer timestamps, counters, or fixed-point GPS coordinates while preserving 100% lossless row order. Below is the standalone unpacker function:
           </p>
           <pre id="unpackerCodeBlock" style="background: #fbfbf8; border: 1px solid var(--ink); padding: 8px; overflow-x: auto; font-size: 11px; line-height: 1.4;">function unpackTier2(env) {
-  const cols = Object.assign({}, env.c);
+  const cols = Object.assign({}, env.c), fp = env.fp || {}, iso = env.iso || {}, hex = env.hex || {}, bSet = new Set(env.b || []);
   for (const [k, dv] of Object.entries(env.d || {})) {
     let acc = 0;
-    cols[k] = dv.map((step, i) => (acc = i === 0 ? step : acc + step));
+    cols[k] = dv.map((step, i) => {
+      acc = i === 0 ? step : acc + step;
+      if (fp[k]) return +(acc / Math.pow(10, fp[k])).toFixed(fp[k]);
+      if (iso[k]) { const t = new Date(acc).toISOString(); return iso[k] === 'space' ? t.replace('T', ' ') : (iso[k] === 'space_noz' ? t.replace('T', ' ').slice(0, -1) : t); }
+      if (hex[k]) { const h = (acc >>> 0).toString(16).padStart(hex[k].w, '0'); return hex[k].p + (hex[k].u ? h.toUpperCase() : h); }
+      return acc;
+    });
   }
   if (env._fmt === 'geojson_1e6') {
-    const coords = cols.lon.map((x, i) => [x / 1e6, cols.lat[i] / 1e6]);
+    const coords = cols.lon.map((x, i) => [+(x / 1e6).toFixed(6), +(cols.lat[i] / 1e6).toFixed(6)]);
     return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: env.props, geometry: { type: 'LineString', coordinates: coords } }] };
   }
-  const rows = Array.from({ length: env.n }, (_, i) =>
-    Object.fromEntries(env.k.filter(k => cols[k][i] !== undefined).map(k => [k, cols[k][i]]))
+  let rows = Array.from({ length: env.n }, (_, i) =>
+    Object.fromEntries(env.k.filter(k => cols[k][i] !== null && cols[k][i] !== undefined).map(k => [k, bSet.has(k) ? cols[k][i] === 1 : cols[k][i]]))
   );
-  return env._ord ? env._ord.map(origIdx => rows[origIdx]) : rows;
+  if (env._ord) rows = env._ord.map(pos => rows[pos]);
+  else if (env._sortBy) rows = rows.slice().sort((a, b) => a[env._sortBy] - b[env._sortBy]);
+  return env._wrap ? Object.assign({}, env._wrap.meta, { [env._wrap.key]: rows }) : rows;
 }</pre>
         </div>
         <div style="text-align: right; margin-top: 10px;">
@@ -781,7 +789,7 @@
             <div class="step-box">
               <strong>STEP 1 :: LOAD YOUR FILE OR PASTE</strong>
               <div style="margin-top: 4px; color: #222220;">
-                Click <code>[test your own file]</code>, drop a local <code>.json</code>, <code>.jsonl</code>, <code>.csv</code>, <code>.geojson</code>, or <code>.svg</code> file (up to 64 KB), or paste raw text into <code>STDIN</code>. Nothing is uploaded anywhere.
+                Click <code>[test your own file]</code>, drop a local <code>.json</code>, <code>.jsonl</code>, <code>.csv</code>, <code>.geojson</code>, or <code>.svg</code> file (up to 5 MB, including wrapped telemetry JSON and float/ISO CSVs), or paste raw text into <code>STDIN</code>. Nothing is uploaded anywhere.
               </div>
             </div>
             <div class="step-box">
@@ -793,7 +801,7 @@
             <div class="step-box">
               <strong>STEP 3 :: VERIFY &amp; REPRODUCE IN CLI</strong>
               <div style="margin-top: 4px; color: #222220;">
-                Click <code>[verify lossless]</code> to prove your shaped data decodes back to your exact records, export the result, or open <code>[3] cli-repro</code> to run the same test in your terminal with Python 3 <code>zlib</code>.
+                Click <code>[verify lossless]</code> to prove bit-exact recovery, then open <code>[4] port-fix-pack</code> to download a schema-tailored migration guide, zero-malloc C99 firmware shaper, and Python/JS cloud unpackers.
               </div>
             </div>
           </div>
@@ -826,6 +834,7 @@
           <button id="tabBtnXray" type="button" data-tab="xray" class="tab-nav-btn btn btn-active">[1] shaper &amp; byte-xray</button>
           <button id="tabBtnCrossover" type="button" data-tab="crossover" class="tab-nav-btn btn">[2] header-crossover</button>
           <button id="tabBtnCli" type="button" data-tab="cli" class="tab-nav-btn btn">[3] cli-repro</button>
+          <button id="tabBtnFix" type="button" data-tab="fix" class="tab-nav-btn btn btn-green">[4] port-fix-pack</button>
         </nav>
         <div class="nav-group">
           <button id="openAboutBtn" type="button" class="btn">tier-2 unpacker / notes</button>
@@ -997,9 +1006,10 @@
               <button id="tier2Btn" type="button" class="btn btn-active">[2] tier-2: lz77 envelope</button>
             </div>
             <div class="nav-group" style="align-items: center;">
-              <strong style="font-size: 11.5px; margin-right: 4px;">STEP 3 (VERIFY):</strong>
+              <strong style="font-size: 11.5px; margin-right: 4px;">STEP 3 &amp; 4 (VERIFY &amp; PORT):</strong>
               <button id="verifyRoundtripBtn" type="button" class="btn btn-green">verify lossless decode</button>
               <button id="downloadShapedBtn" type="button" class="btn">download active buffer</button>
+              <button id="openFixPackInlineBtn" type="button" class="btn btn-blue">get fix instructions &amp; code -&gt;</button>
             </div>
           </div>
 
@@ -1202,37 +1212,111 @@
             Run this zero-dependency Python 3 script in <code>bash</code> or <code>zsh</code>. With no arguments, it reproduces the 5-format benchmark using C <code>zlib</code> (<code>gzip</code>). Pass any local <code>.json</code>, <code>.jsonl</code>, <code>.csv</code>, or <code>.svg</code> path to measure Tier 1 and Tier 2 <code>gzip</code> savings and assert a 100% lossless round-trip on your own file:
           </p>
           <pre id="cliScriptBlock" style="background: #fbfbf8; border: 1px solid var(--ink); padding: 10px; overflow-x: auto; font-size: 11.5px; line-height: 1.45; margin: 8px 0;">cat &lt;&lt; 'EOF' &gt; /tmp/entropylab_cli.py &amp;&amp; python3 /tmp/entropylab_cli.py
-import csv, gzip, io, json, sys
+import csv, gzip, io, json, math, re, sys
 
 def gz_len(b):
-    return len(gzip.compress(b if isinstance(b, bytes) else b.encode(), compresslevel=6))
+    return len(gzip.compress(b if isinstance(b, bytes) else b.encode("utf-8"), compresslevel=6))
+
+def parse_csv_typed(txt):
+    rows = list(csv.DictReader(io.StringIO(txt)))
+    if not rows:
+        return rows
+    for k in list(rows[0].keys()):
+        vals = [r[k] for r in rows]
+        if all(re.fullmatch(r"-?(?:0|[1-9]\d*)", v) for v in vals):
+            for r in rows:
+                r[k] = int(r[k])
+        elif all(re.fullmatch(r"-?\d+\.\d+", v) for v in vals):
+            for r in rows:
+                r[k] = float(r[k])
+    return rows
+
+def pick_group_key(rows, keys):
+    n = len(rows)
+    best = None
+    for k in keys:
+        vals = [r.get(k) for r in rows]
+        if not all(isinstance(v, (str, int)) and not isinstance(v, bool) for v in vals):
+            continue
+        uniq = len(set(vals))
+        if uniq &lt; 2 or uniq &gt; min(32, max(2, int(n * 0.45))):
+            continue
+        raw_turns = sum(1 for i in range(1, n) if vals[i] != vals[i - 1])
+        if raw_turns &lt; uniq:
+            continue
+        order = sorted(range(n), key=lambda i: (str(vals[i]), i))
+        trans = sum(1 for i in range(1, n) for c in keys if rows[order[i]].get(c) != rows[order[i - 1]].get(c))
+        if best is None or trans &lt; best[0]:
+            best = (trans, k)
+    return best[1] if best else None
+
+def detect_fp_scale(vals):
+    if len(vals) &lt; 2 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in vals):
+        return 0
+    if all(isinstance(v, int) for v in vals):
+        return 1
+    for p in range(1, 7):
+        sc = 10 ** p
+        if all(round(round(v * sc) / sc, p) == v for v in vals):
+            return sc
+    return 0
 
 def test_records(rows, label):
     raw = json.dumps(rows, separators=(",", ":"))
-    # Tier 1: drop-in valid JSON array (canonical key order)
-    keys = list(dict.fromkeys(k for r in rows for k in r.keys()))
-    t1_rows = [{k: r[k] for k in keys if k in r} for r in rows]
-    t1 = json.dumps(t1_rows, separators=(",", ":"))
-    # Tier 2: order-preserving lossless columnar + integer deltas
-    cols, deltas = {}, {}
+    all_keys = list(dict.fromkeys(k for r in rows for k in r.keys()))
+    gk = pick_group_key(rows, all_keys)
+    keys = ([gk] + [k for k in all_keys if k != gk]) if gk else all_keys
+    idx_rows = list(enumerate(rows))
+    if gk:
+        idx_rows.sort(key=lambda pair: (str(pair[1].get(gk, "")), pair[0]))
+    s_rows = [{k: r[k] for k in keys if k in r} for _, r in idx_rows]
+    t1 = json.dumps(s_rows, separators=(",", ":"))
+
+    cols, deltas, fp = {}, {}, {}
     for k in keys:
-        vals = [r.get(k) for r in rows]
-        if len(vals) &gt; 1 and all(type(v) is int for v in vals):
+        vals = [r.get(k) for r in s_rows]
+        sc = 0 if k == gk else detect_fp_scale(vals)
+        if sc == 1:
             deltas[k] = [vals[0]] + [vals[i] - vals[i - 1] for i in range(1, len(vals))]
+        elif sc &gt; 1:
+            iv = [round(v * sc) for v in vals]
+            deltas[k] = [iv[0]] + [iv[i] - iv[i - 1] for i in range(1, len(iv))]
+            fp[k] = int(round(math.log10(sc)))
         else:
             cols[k] = vals
-    t2 = json.dumps({"k": keys, "n": len(rows), "d": deltas, "c": cols}, separators=(",", ":"))
-    # Verify lossless decode
+
+    mono_k = next((k for k in keys if k != gk and all(type(r.get(k)) is int for r in rows) and all(rows[i][k] &gt; rows[i - 1][k] for i in range(1, len(rows)))), None)
+    env = {"k": keys, "n": len(rows), "d": deltas, "c": cols}
+    if fp:
+        env["fp"] = fp
+    if mono_k:
+        env["_sortBy"] = mono_k
+    elif gk:
+        inv = [0] * len(rows)
+        for pos, (orig_i, _) in enumerate(idx_rows):
+            inv[orig_i] = pos
+        env["_ord"] = inv
+    t2 = json.dumps(env, separators=(",", ":"))
+
     p = json.loads(t2)
     rc = dict(p["c"])
     for k, dv in p["d"].items():
         acc = 0
-        rc[k] = [acc := (step if i == 0 else acc + step) for i, step in enumerate(dv)]
-    rebuilt = [{k: rc[k][i] for k in p["k"] if rc[k][i] is not None or k in rows[i]} for i in range(p["n"])]
+        out_col = []
+        pw = p.get("fp", {}).get(k, 0)
+        for i, step in enumerate(dv):
+            acc = step if i == 0 else acc + step
+            out_col.append(round(acc / (10 ** pw), pw) if pw else acc)
+        rc[k] = out_col
+    rebuilt = [{k: rc[k][i] for k in p["k"] if rc[k][i] is not None or k in s_rows[i]} for i in range(p["n"])]
+    if "_ord" in p:
+        rebuilt = [rebuilt[pos] for pos in p["_ord"]]
+    elif "_sortBy" in p:
+        rebuilt.sort(key=lambda x: x[p["_sortBy"]])
     assert rebuilt == rows, "Lossless check failed!"
     r_gz, t1_gz, t2_gz = gz_len(raw), gz_len(t1), gz_len(t2)
     pct = (r_gz - t2_gz) / max(1, r_gz) * 100
-    print(f"{label:&lt;26} raw={len(raw):&gt;6}B | gzip_raw={r_gz:&gt;5}B | tier1_gzip={t1_gz:&gt;5}B | tier2_gzip={t2_gz:&gt;5}B (-{pct:.1f}%, lossless OK)")
+    print(f"{label:&lt;28} raw={len(raw):&gt;7}B | gzip_raw={r_gz:&gt;6}B | tier1_gzip={t1_gz:&gt;6}B | tier2_gzip={t2_gz:&gt;6}B (-{pct:.1f}%, lossless OK)")
 
 if len(sys.argv) &gt; 1:
     path = sys.argv[1]
@@ -1240,18 +1324,72 @@ if len(sys.argv) &gt; 1:
     if path.endswith((".jsonl", ".ndjson")):
         test_records([json.loads(line) for line in txt.splitlines() if line.strip()], path)
     elif path.endswith(".csv"):
-        test_records(list(csv.DictReader(io.StringIO(txt))), path)
+        test_records(parse_csv_typed(txt), path)
     else:
-        test_records(json.loads(txt), path)
+        obj = json.loads(txt)
+        if isinstance(obj, dict):
+            arr_keys = [k for k, v in obj.items() if isinstance(v, list) and len(v) &gt;= 2 and isinstance(v[0], dict)]
+            obj = obj[arr_keys[0]] if arr_keys else [obj]
+        test_records(obj, path)
 else:
-    demo = [{"ts": 1766242800 + i*5, "device": f"sensor-{i%6}", "region": ["us-east","us-west","eu-central"][i%3], "lat": round(42.9634 + (i%6)*0.0123, 4), "ok": (i%11 != 0)} for i in range(120)]
-    demo_sorted = sorted(demo, key=lambda r: (r["device"], r["ts"]))
-    test_records(demo, "120-row JSON (arrival)")
-    test_records(demo_sorted, "120-row JSON (grouped)")
+    demo = [{"seq": 40000 + i, "ts_ms": 1766242800000 + i * 20, "ch": i % 4, "v_bus": round(3.300 + (i % 4) * 0.8 + (i % 3) * 0.001, 3), "temp_c": round(24.15 + (i // 40) * 0.01, 2)} for i in range(120)]
+    test_records(demo, "120-row 4-Ch Float/Int ADC")
 EOF</pre>
           <div style="font-size: 11.5px; color: var(--muted);">
             Test any local file right after running the command above: <code>python3 /tmp/entropylab_cli.py your_payload.json</code> (supports <code>.json</code>, <code>.jsonl</code>, and <code>.csv</code>).
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- VIEW 4: SCHEMA-TAILORED FIX INSTRUCTIONS & WORKFLOW PORTING PACK   -->
+    <!-- ================================================================== -->
+    <section id="viewFix" class="hidden">
+      <div class="box-strong">
+        <div class="box-head">
+          <span id="fixPackHeaderTitle">PORT TO WORKFLOW :: TAILORED FIX INSTRUCTIONS &amp; PRODUCTION ENCODER / DECODER PACK</span>
+          <div class="nav-group">
+            <button id="downloadFullFixPackBtn" type="button" class="btn btn-green">download full fix pack (.md)</button>
+            <button id="downloadCodeArtifactBtn" type="button" class="btn btn-blue">download active code file</button>
+            <button id="copyActiveFixTabBtn" type="button" class="btn btn-active">copy active tab</button>
+          </div>
+        </div>
+        <div class="box-body">
+          <div id="fixPackSummaryStrip" style="margin-bottom: 10px; padding: 8px 10px; background: #f3fbf5; border: 1px solid #9cd8aa; font-size: 12px;">
+            Analyzing active dataset schema and generating tailored firmware + backend porting recipe...
+          </div>
+
+          <div class="grid-three" style="margin-bottom: 10px;">
+            <div style="border: 1px solid var(--rule); padding: 8px; background: #fbfbf8;">
+              <div style="font-size: 11px; color: var(--muted);">DETECTED SCHEMA &amp; SOURCE</div>
+              <div id="fixStatSchema" style="font-size: 13px; font-weight: 700; margin-top: 2px;">--</div>
+              <div id="fixStatGroup" style="font-size: 11px; color: var(--muted); margin-top: 2px;">--</div>
+            </div>
+            <div style="border: 1px solid var(--rule); padding: 8px; background: #fbfbf8;">
+              <div style="font-size: 11px; color: var(--muted);">DELTA &amp; FIXED-POINT COLUMNS</div>
+              <div id="fixStatDeltas" style="font-size: 13px; font-weight: 700; margin-top: 2px; color: var(--blue);">--</div>
+              <div id="fixStatScaleNote" style="font-size: 11px; color: var(--muted); margin-top: 2px;">--</div>
+            </div>
+            <div style="border: 1px solid var(--rule); padding: 8px; background: #fbfbf8;">
+              <div style="font-size: 11px; color: var(--muted);">RECOMMENDED PRODUCTION TIER</div>
+              <div id="fixStatRecTier" style="font-size: 13px; font-weight: 700; margin-top: 2px; color: var(--green);">--</div>
+              <div id="fixStatSavings" style="font-size: 11px; color: var(--muted); margin-top: 2px;">--</div>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+            <div class="nav-group">
+              <strong style="font-size: 11.5px; margin-right: 4px;">ARTIFACT TARGET:</strong>
+              <button type="button" data-fix-lang="runbook" class="fix-lang-btn btn btn-active">1. Migration Runbook (.md)</button>
+              <button type="button" data-fix-lang="c99" class="fix-lang-btn btn">2. Embedded C99 Firmware (.h)</button>
+              <button type="button" data-fix-lang="python" class="fix-lang-btn btn">3. Python 3 Cloud Codec (.py)</button>
+              <button type="button" data-fix-lang="ts" class="fix-lang-btn btn">4. JS / TypeScript Codec (.js)</button>
+            </div>
+            <span id="fixActiveFilenameLbl" style="font-size: 11.5px; color: var(--muted);">file: entropylab_fix_pack.md</span>
+          </div>
+
+          <pre id="fixGeneratedCodeBox" style="background: #fbfbf8; border: 1px solid var(--ink); padding: 11px; overflow-x: auto; max-height: 520px; overflow-y: auto; font-size: 11.5px; line-height: 1.48; margin: 0;"></pre>
         </div>
       </div>
     </section>
@@ -1356,16 +1494,23 @@ EOF</pre>
 
     // =========================================================================
     // UNIVERSAL FORMAT DETECTOR + TIER 1 (DROP-IN) + TIER 2 (LZ77 ENVELOPE)
-    // Works on BOTH built-in samples AND any user-pasted / uploaded file!
+    // Handles real sensor CSVs (floats, ints, hex registers, ISO-8601 timestamps),
+    // wrapped telemetry JSON ({ device, samples: [...] }), JSON arrays, NDJSON, GeoJSON, & SVG.
     // =========================================================================
     function splitCsvRow(line) {
       const res = [];
       let cur = '', inQ = false;
       for (let i = 0; i < line.length; i++) {
         const ch = line[i];
-        if (ch === '"') inQ = !inQ;
-        else if (ch === ',' && !inQ) { res.push(cur); cur = ''; }
-        else cur += ch;
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === ',' && !inQ) {
+          res.push(cur);
+          cur = '';
+        } else {
+          cur += ch;
+        }
       }
       res.push(cur);
       return res;
@@ -1374,22 +1519,36 @@ EOF</pre>
     function pickBestGroupingKeys(rows, keys) {
       const candidates = [];
       const n = rows.length;
+      if (n < 4) return [];
+      const maxCard = Math.min(32, Math.max(2, Math.floor(n * 0.45)));
       keys.forEach(k => {
         const vals = rows.map(r => r[k]);
-        if (vals.every(v => typeof v === 'string')) {
-          const uniq = new Set(vals).size;
-          if (uniq >= 2 && uniq <= Math.max(2, Math.floor(n * 0.6))) {
-            // Score by total cross-column value transitions after sorting by k
-            const order = rows.map((r, i) => ({ r, i })).sort((a, b) => String(a.r[k]).localeCompare(String(b.r[k])) || a.i - b.i);
-            let transitions = 0;
-            for (let i = 1; i < order.length; i++) {
-              for (const col of keys) {
-                if (order[i].r[col] !== order[i - 1].r[col]) transitions++;
-              }
-            }
-            candidates.push({ k, transitions, uniq });
+        const validDiscrete = vals.every(v =>
+          (typeof v === 'string' && v.length > 0 && v.length <= 48) ||
+          (typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 65535)
+        );
+        if (!validDiscrete) return;
+        const uniq = new Set(vals).size;
+        if (uniq < 2 || uniq > maxCard) return;
+
+        let rawTurns = 0;
+        for (let i = 1; i < n; i++) {
+          if (vals[i] !== vals[i - 1]) rawTurns++;
+        }
+        if (rawTurns < uniq) return;
+
+        const order = rows.map((r, i) => ({ r, i })).sort((a, b) => {
+          const va = a.r[k], vb = b.r[k];
+          if (typeof va === 'number' && typeof vb === 'number') return (va - vb) || (a.i - b.i);
+          return String(va).localeCompare(String(vb)) || (a.i - b.i);
+        });
+        let transitions = 0;
+        for (let i = 1; i < order.length; i++) {
+          for (const col of keys) {
+            if (order[i].r[col] !== order[i - 1].r[col]) transitions++;
           }
         }
+        candidates.push({ k, transitions, uniq });
       });
       candidates.sort((a, b) => a.transitions - b.transitions || a.uniq - b.uniq);
       return candidates.slice(0, 1).map(c => c.k);
@@ -1403,13 +1562,108 @@ EOF</pre>
           return { wrapper: 'fc', props: f.properties || {}, coords: f.geometry.coordinates };
         }
       }
-      if (obj.type === 'Feature' && obj.geometry && obj.geometry.type === 'LineString' && Array.isArray(obj.geometry.coordinates) && obj.geometry.coordinates.length >= 3) {
+      if (obj.type === 'Feature' && obj.geometry && obj.geometry.type === 'LineString' && Array.isArray(obj.geometry.coordinates) && Array.isArray(obj.geometry.coordinates[0]) && obj.geometry.coordinates.length >= 3) {
         return { wrapper: 'feat', props: obj.properties || {}, coords: obj.geometry.coordinates };
       }
       if (obj.type === 'LineString' && Array.isArray(obj.coordinates) && obj.coordinates.length >= 3) {
         return { wrapper: 'geom', props: {}, coords: obj.coordinates };
       }
       return null;
+    }
+
+    function extractWrappedRecordArray(obj) {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+      let bestKey = null;
+      let bestArr = null;
+      for (const k of Object.keys(obj)) {
+        const v = obj[k];
+        if (Array.isArray(v) && v.length >= 2 && v.every(item => item && typeof item === 'object' && !Array.isArray(item))) {
+          if (!bestArr || v.length > bestArr.length) {
+            bestKey = k;
+            bestArr = v;
+          }
+        }
+      }
+      if (!bestKey) return null;
+      const meta = {};
+      for (const k of Object.keys(obj)) {
+        if (k !== bestKey) meta[k] = obj[k];
+      }
+      return { key: bestKey, rows: bestArr, meta: meta };
+    }
+
+    function detectFixedPointPower(vals) {
+      if (vals.length < 2) return 0;
+      let hasFloat = false;
+      for (let i = 0; i < vals.length; i++) {
+        const v = vals[i];
+        if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1e9) return 0;
+        if (!Number.isInteger(v)) hasFloat = true;
+      }
+      if (!hasFloat) return 0;
+      for (let p = 1; p <= 6; p++) {
+        const sc = Math.pow(10, p);
+        let ok = true;
+        for (let i = 0; i < vals.length; i++) {
+          const iv = Math.round(vals[i] * sc);
+          if (Math.abs(iv) > 9e14 || Number((iv / sc).toFixed(p)) !== vals[i]) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) return p;
+      }
+      return 0;
+    }
+
+    function detectUniformIsoTimestamp(vals) {
+      if (vals.length < 2 || !vals.every(v => typeof v === 'string' && v.length >= 20 && v.length <= 28)) return null;
+      let mode = null;
+      const msOut = new Array(vals.length);
+      for (let i = 0; i < vals.length; i++) {
+        const s = vals[i];
+        const norm = (s.includes(' ') && !s.includes('T'))
+          ? (s.endsWith('Z') ? s.replace(' ', 'T') : s.replace(' ', 'T') + 'Z')
+          : s;
+        const ms = Date.parse(norm);
+        if (!Number.isFinite(ms)) return null;
+        const isoT = new Date(ms).toISOString();
+        const isoSp = isoT.replace('T', ' ');
+        const isoSpNoZ = isoSp.slice(0, -1);
+        let curMode = null;
+        if (s === isoT) curMode = 'T';
+        else if (s === isoSp) curMode = 'space';
+        else if (s === isoSpNoZ) curMode = 'space_noz';
+        else return null;
+        if (mode === null) mode = curMode;
+        else if (mode !== curMode) return null;
+        msOut[i] = ms;
+      }
+      return { mode: mode, msVals: msOut };
+    }
+
+    function detectUniformHexColumn(vals) {
+      if (vals.length < 2 || !vals.every(v => typeof v === 'string' && /^0[xX][0-9a-fA-F]{1,8}$/.test(v))) return null;
+      const prefix = vals[0].slice(0, 2);
+      const width = vals[0].length - 2;
+      let hasUpper = false, hasLower = false;
+      const nums = new Array(vals.length);
+      for (let i = 0; i < vals.length; i++) {
+        const s = vals[i];
+        if (s.slice(0, 2) !== prefix || (s.length - 2) !== width) return null;
+        const body = s.slice(2);
+        if (/[A-F]/.test(body)) hasUpper = true;
+        if (/[a-f]/.test(body)) hasLower = true;
+        if (hasUpper && hasLower) return null;
+        nums[i] = parseInt(body, 16);
+      }
+      const upper = hasUpper;
+      for (let i = 0; i < vals.length; i++) {
+        const h = (nums[i] >>> 0).toString(16).padStart(width, '0');
+        const rebuilt = prefix + (upper ? h.toUpperCase() : h);
+        if (rebuilt !== vals[i]) return null;
+      }
+      return { p: prefix, w: width, u: upper ? 1 : 0, intVals: nums };
     }
 
     function analyzeAndBuildTiers(rawText) {
@@ -1423,6 +1677,7 @@ EOF</pre>
           tier2: '',
           tier1Note: 'Paste or load a file first.',
           tier2Note: 'Paste or load a file first.',
+          schemaPlan: null,
           verifyFn: () => false
         };
       }
@@ -1447,7 +1702,6 @@ EOF</pre>
           return 'd="' + out + '"';
         });
 
-        // Tier 2 SVG: quantized integer delta envelope (1e3 fixed-point)
         const dMatch = trimmed.match(/\bd="([^"]+)"/i);
         const nums = dMatch ? (dMatch[1].match(/-?\d+(?:\.\d+)?/g) || []) : [];
         const ix = [], iy = [];
@@ -1468,6 +1722,19 @@ EOF</pre>
           tier2: tier2Svg,
           tier1Note: 'Tier 1 (Drop-In W3C SVG, 0 JS): Converted absolute "L x y" coordinates to standard relative "l dx dy" steps. Renders natively in every browser.',
           tier2Note: 'Tier 2 (Reversible SVG Envelope): Quantized fixed-point 1e3 coordinate delta arrays.',
+          schemaPlan: {
+            fmt: 'svg',
+            records: vertexCount,
+            orderedKeys: ['x', 'y'],
+            groupKeys: [],
+            intDeltaKeys: [],
+            fpScales: { x: 3, y: 3 },
+            isoKeys: {},
+            hexKeys: {},
+            boolKeys: [],
+            passKeys: [],
+            wrapperInfo: null
+          },
           verifyFn: () => {
             const p = JSON.parse(tier2Svg);
             let ax = 0, ay = 0;
@@ -1481,11 +1748,10 @@ EOF</pre>
         };
       }
 
-      // B. JSON (GeoJSON OR Array of Objects OR Single Object)
+      // B. JSON (GeoJSON OR Array of Objects OR Wrapped Telemetry Object OR Single Object)
       try {
         const parsed = JSON.parse(trimmed);
 
-        // B1. GeoJSON LineString
         const geo = extractGeoJsonLineString(parsed);
         if (geo) {
           const coords = geo.coords;
@@ -1517,6 +1783,19 @@ EOF</pre>
             tier2: tier2Geo,
             tier1Note: 'Tier 1 (Drop-In GeoJSON, 0 code): Normalized whitespace and trimmed sub-meter 6th-decimal float jitter to 5 decimals (~1.1m GPS precision).',
             tier2Note: 'Tier 2 (Reversible 1e6 Micro-Degree Deltas): Exact 6-decimal lossless integer delta streams for longitude and latitude.',
+            schemaPlan: {
+              fmt: 'geojson',
+              records: coords.length,
+              orderedKeys: ['lon', 'lat'],
+              groupKeys: [],
+              intDeltaKeys: [],
+              fpScales: { lon: 6, lat: 6 },
+              isoKeys: {},
+              hexKeys: {},
+              boolKeys: [],
+              passKeys: [],
+              wrapperInfo: null
+            },
             verifyFn: () => {
               const p = JSON.parse(tier2Geo);
               let x = 0, y = 0;
@@ -1532,12 +1811,15 @@ EOF</pre>
           };
         }
 
-        // B2. JSON Array of Objects
         if (Array.isArray(parsed) && parsed.length >= 2 && typeof parsed[0] === 'object' && parsed[0] !== null && !Array.isArray(parsed[0])) {
-          return buildTabularTiers(rawText, parsed, 'json_array', null);
+          return buildTabularTiers(rawText, parsed, 'json_array', null, null);
         }
 
-        // B3. Single JSON Object (e.g. Tiny JSON or generic payload)
+        const wrapped = extractWrappedRecordArray(parsed);
+        if (wrapped) {
+          return buildTabularTiers(rawText, wrapped.rows, 'json_wrapped', null, { key: wrapped.key, meta: wrapped.meta });
+        }
+
         const compact = JSON.stringify(parsed);
         return {
           fmt: 'json_object',
@@ -1545,8 +1827,21 @@ EOF</pre>
           raw: rawText,
           tier1: compact,
           tier2: compact,
-          tier1Note: 'Single JSON object (minified whitespace). Load a 2+ item JSON array, NDJSON log, CSV, GeoJSON, or SVG to test multi-record window alignment.',
+          tier1Note: 'Single JSON object (minified whitespace). Load a 2+ item JSON array, wrapped telemetry JSON, NDJSON log, CSV, GeoJSON, or SVG to test multi-record window alignment.',
           tier2Note: 'Single JSON object has no multi-row columns to transpose; inspect header crossover in Mode [2].',
+          schemaPlan: {
+            fmt: 'json_object',
+            records: 1,
+            orderedKeys: Object.keys(parsed || {}),
+            groupKeys: [],
+            intDeltaKeys: [],
+            fpScales: {},
+            isoKeys: {},
+            hexKeys: {},
+            boolKeys: [],
+            passKeys: Object.keys(parsed || {}),
+            wrapperInfo: null
+          },
           verifyFn: () => JSON.stringify(JSON.parse(compact)) === JSON.stringify(parsed)
         };
       } catch (e) {}
@@ -1557,29 +1852,60 @@ EOF</pre>
         try {
           const ndRows = lines.map(l => JSON.parse(l));
           if (ndRows.every(r => r && typeof r === 'object' && !Array.isArray(r))) {
-            return buildTabularTiers(rawText, ndRows, 'ndjson', null);
+            return buildTabularTiers(rawText, ndRows, 'ndjson', null, null);
           }
         } catch (e) {}
       }
 
-      // D. CSV Detection
+      // D. CSV Detection (with lossless integer, fixed-decimal float, ISO, & hex typing)
       if (lines.length >= 3 && lines[0].includes(',')) {
-        const headers = splitCsvRow(lines[0]);
+        const headers = splitCsvRow(lines[0]).map(h => h.trim());
         if (headers.length >= 2) {
-          const csvRows = [];
+          const rawGrid = [];
           let ok = true;
           for (let i = 1; i < lines.length; i++) {
             const cells = splitCsvRow(lines[i]);
             if (cells.length !== headers.length) { ok = false; break; }
-            const obj = {};
-            headers.forEach((h, idx) => {
-              const v = cells[idx];
-              obj[h] = /^-?\d+$/.test(v) ? parseInt(v, 10) : v;
-            });
-            csvRows.push(obj);
+            rawGrid.push(cells);
           }
-          if (ok && csvRows.length >= 2) {
-            return buildTabularTiers(rawText, csvRows, 'csv', headers);
+          if (ok && rawGrid.length >= 2) {
+            const colCsvFormat = {};
+            headers.forEach((h, cIdx) => {
+              const colStrs = rawGrid.map(row => row[cIdx]);
+              if (colStrs.every(s => /^-?(?:0|[1-9]\d*)$/.test(s) && Math.abs(Number(s)) < 9e14)) {
+                colCsvFormat[h] = { kind: 'int' };
+              } else {
+                const dotMatches = colStrs.map(s => s.match(/^-?(?:0|[1-9]\d*)\.(\d{1,6})$/));
+                if (dotMatches.every(Boolean)) {
+                  const widths = new Set(dotMatches.map(m => m[1].length));
+                  if (widths.size === 1) {
+                    const decPlaces = dotMatches[0][1].length;
+                    const exactMatch = colStrs.every(s => {
+                      const num = Number(s);
+                      return Number.isFinite(num) && num.toFixed(decPlaces) === s;
+                    });
+                    if (exactMatch) colCsvFormat[h] = { kind: 'fixed_float', decPlaces: decPlaces };
+                  } else if (colStrs.every(s => String(Number(s)) === s)) {
+                    colCsvFormat[h] = { kind: 'canon_float' };
+                  }
+                }
+              }
+              if (!colCsvFormat[h]) colCsvFormat[h] = { kind: 'str' };
+            });
+
+            const csvRows = rawGrid.map(cells => {
+              const obj = {};
+              headers.forEach((h, idx) => {
+                const mode = colCsvFormat[h];
+                const rawCell = cells[idx];
+                if (mode.kind === 'int') obj[h] = parseInt(rawCell, 10);
+                else if (mode.kind === 'fixed_float' || mode.kind === 'canon_float') obj[h] = Number(rawCell);
+                else obj[h] = rawCell;
+              });
+              return obj;
+            });
+
+            return buildTabularTiers(rawText, csvRows, 'csv', headers, { csvFormats: colCsvFormat });
           }
         }
       }
@@ -1594,32 +1920,36 @@ EOF</pre>
         tier2: rawText,
         tier1Note: 'Sorted text lines lexicographically so shared prefixes sit adjacent in LZ77 window.',
         tier2Note: 'Paste structured JSON, NDJSON, CSV, GeoJSON, or SVG for typed columnar + delta envelope.',
+        schemaPlan: null,
         verifyFn: () => true
       };
     }
 
-    function buildTabularTiers(rawText, rows, fmt, csvHeaders) {
+    function buildTabularTiers(rawText, rows, fmt, csvHeaders, extraMeta) {
       const n = rows.length;
       const keySet = new Set(csvHeaders || []);
       rows.forEach(r => Object.keys(r).forEach(k => keySet.add(k)));
       const allKeys = Array.from(keySet);
       const groupKeys = pickBestGroupingKeys(rows, allKeys);
+      const wrapperInfo = (fmt === 'json_wrapped' && extraMeta) ? extraMeta : null;
+      const csvFormats = (fmt === 'csv' && extraMeta && extraMeta.csvFormats) ? extraMeta.csvFormats : null;
 
-      // Order keys so grouping keys come first (creates longer contiguous row prefixes in Tier 1!)
       const orderedKeys = [
         ...groupKeys,
         ...allKeys.filter(k => !groupKeys.includes(k))
       ];
 
-      // Indexed rows so we can sort for optimal LZ77 locality AND preserve exact arrival order when needed
       const indexed = rows.map((r, origIdx) => ({ r, origIdx }));
       if (groupKeys.length > 0) {
         indexed.sort((a, b) => {
           for (const gk of groupKeys) {
-            const va = String(a.r[gk] ?? '');
-            const vb = String(b.r[gk] ?? '');
-            const cmp = va.localeCompare(vb);
-            if (cmp !== 0) return cmp;
+            const va = a.r[gk], vb = b.r[gk];
+            if (typeof va === 'number' && typeof vb === 'number') {
+              if (va !== vb) return va - vb;
+            } else {
+              const cmp = String(va ?? '').localeCompare(String(vb ?? ''));
+              if (cmp !== 0) return cmp;
+            }
           }
           return a.origIdx - b.origIdx;
         });
@@ -1633,25 +1963,33 @@ EOF</pre>
         return clean;
       });
 
-      // Build Tier 1 (100% Drop-In Valid Format: same format, zero client parser changes!)
+      const formatCsvCell = (k, val) => {
+        if (val === null || val === undefined) return '';
+        let s;
+        if (csvFormats && csvFormats[k] && csvFormats[k].kind === 'fixed_float' && typeof val === 'number') {
+          s = val.toFixed(csvFormats[k].decPlaces);
+        } else {
+          s = String(val);
+        }
+        return s.includes(',') || s.includes('"') ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+
       let tier1Str = '';
       if (fmt === 'json_array') {
         tier1Str = JSON.stringify(sortedRows);
+      } else if (fmt === 'json_wrapped' && wrapperInfo) {
+        const outRoot = Object.assign({}, wrapperInfo.meta, { [wrapperInfo.key]: sortedRows });
+        tier1Str = JSON.stringify(outRoot);
       } else if (fmt === 'ndjson') {
         tier1Str = sortedRows.map(r => JSON.stringify(r)).join('\n');
       } else if (fmt === 'csv') {
-        const escCsv = (val) => {
-          const s = val === null || val === undefined ? '' : String(val);
-          return s.includes(',') || s.includes('"') ? '"' + s.replace(/"/g, '""') + '"' : s;
-        };
         tier1Str = orderedKeys.join(',') + '\n' +
-          sortedRows.map(r => orderedKeys.map(k => escCsv(r[k])).join(',')).join('\n');
+          sortedRows.map(r => orderedKeys.map(k => formatCsvCell(k, r[k])).join(',')).join('\n');
       }
 
-      // Build Tier 2 (Reversible LZ77 Columnar + Integer Delta Envelope)
-      // Check if an integer timestamp/id column strictly increases with origIdx (allows omitting _ord array!)
       let monotonicKey = null;
       for (const k of orderedKeys) {
+        if (groupKeys.includes(k)) continue;
         const vals = rows.map(r => r[k]);
         if (vals.every(v => typeof v === 'number' && Number.isInteger(v))) {
           let strictlyInc = true;
@@ -1664,26 +2002,88 @@ EOF</pre>
 
       const cols = {};
       const deltas = {};
+      const fpScales = {};
+      const isoKeys = {};
+      const hexKeys = {};
+      const intDeltaKeys = [];
+      const passKeys = [];
+
       orderedKeys.forEach(k => {
         const vals = sortedRows.map(r => (k in r ? r[k] : null));
+        const isGroupKey = groupKeys.includes(k);
         const allBools = vals.every(v => typeof v === 'boolean');
-        const allInts = vals.length > 1 && vals.every(v => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 1e14);
+        const allInts = vals.length > 1 && !isGroupKey && vals.every(v => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) < 1e14);
+
         if (allInts) {
           const d = [vals[0]];
           for (let i = 1; i < vals.length; i++) d.push(vals[i] - vals[i - 1]);
           deltas[k] = d;
-        } else if (allBools) {
+          intDeltaKeys.push(k);
+          return;
+        }
+
+        if (!isGroupKey) {
+          const fpPow = (csvFormats && csvFormats[k] && csvFormats[k].kind === 'fixed_float')
+            ? csvFormats[k].decPlaces
+            : detectFixedPointPower(vals);
+          if (fpPow >= 1 && fpPow <= 6) {
+            const sc = Math.pow(10, fpPow);
+            const scaled = vals.map(v => Math.round(v * sc));
+            const okFp = scaled.every((iv, idx) => Number((iv / sc).toFixed(fpPow)) === vals[idx]);
+            if (okFp) {
+              const d = [scaled[0]];
+              for (let i = 1; i < scaled.length; i++) d.push(scaled[i] - scaled[i - 1]);
+              deltas[k] = d;
+              fpScales[k] = fpPow;
+              return;
+            }
+          }
+
+          const isoDet = detectUniformIsoTimestamp(vals);
+          if (isoDet) {
+            const ms = isoDet.msVals;
+            const d = [ms[0]];
+            for (let i = 1; i < ms.length; i++) d.push(ms[i] - ms[i - 1]);
+            deltas[k] = d;
+            isoKeys[k] = isoDet.mode;
+            return;
+          }
+
+          const hexDet = detectUniformHexColumn(vals);
+          if (hexDet) {
+            const hv = hexDet.intVals;
+            const d = [hv[0]];
+            for (let i = 1; i < hv.length; i++) d.push(hv[i] - hv[i - 1]);
+            deltas[k] = d;
+            hexKeys[k] = { p: hexDet.p, w: hexDet.w, u: hexDet.u };
+            return;
+          }
+        }
+
+        if (allBools) {
           cols[k] = vals.map(v => (v ? 1 : 0));
         } else {
           cols[k] = vals;
+          passKeys.push(k);
         }
       });
 
       const boolKeys = orderedKeys.filter(k => sortedRows.every(r => typeof r[k] === 'boolean'));
       const envObj = { _fmt: fmt, k: orderedKeys, n };
       if (boolKeys.length > 0) envObj.b = boolKeys;
+      if (Object.keys(fpScales).length > 0) envObj.fp = fpScales;
+      if (Object.keys(isoKeys).length > 0) envObj.iso = isoKeys;
+      if (Object.keys(hexKeys).length > 0) envObj.hex = hexKeys;
+      if (wrapperInfo) envObj._wrap = wrapperInfo;
+      if (csvFormats) {
+        const fixedMap = {};
+        Object.keys(csvFormats).forEach(k => {
+          if (csvFormats[k].kind === 'fixed_float') fixedMap[k] = csvFormats[k].decPlaces;
+        });
+        if (Object.keys(fixedMap).length > 0) envObj._csvFixed = fixedMap;
+      }
+
       if (!monotonicKey && groupKeys.length > 0) {
-        // Store inverse permutation delta so arbitrary unordered user rows restore exact original index 0..n-1
         const inv = new Array(n);
         indexed.forEach((item, sortedPos) => { inv[item.origIdx] = sortedPos; });
         envObj._ord = inv;
@@ -1698,10 +2098,27 @@ EOF</pre>
       const verifyFn = () => {
         const dec = JSON.parse(tier2Str);
         const rCols = Object.assign({}, dec.c || {});
+        const fp = dec.fp || {};
+        const iso = dec.iso || {};
+        const hex = dec.hex || {};
         Object.keys(dec.d || {}).forEach(k => {
           const dv = dec.d[k];
           let acc = 0;
-          rCols[k] = dv.map((step, idx) => (acc = idx === 0 ? step : acc + step));
+          rCols[k] = dv.map((step, idx) => {
+            acc = idx === 0 ? step : acc + step;
+            if (fp[k]) return +(acc / Math.pow(10, fp[k])).toFixed(fp[k]);
+            if (iso[k]) {
+              const s = new Date(acc).toISOString();
+              if (iso[k] === 'space') return s.replace('T', ' ');
+              if (iso[k] === 'space_noz') return s.replace('T', ' ').slice(0, -1);
+              return s;
+            }
+            if (hex[k]) {
+              const h = (acc >>> 0).toString(16).padStart(hex[k].w, '0');
+              return hex[k].p + (hex[k].u ? h.toUpperCase() : h);
+            }
+            return acc;
+          });
         });
         const bSet = new Set(dec.b || []);
         const rebuilt = [];
@@ -1720,7 +2137,6 @@ EOF</pre>
         } else if (dec._sortBy) {
           orderedRebuilt = rebuilt.slice().sort((a, b) => a[dec._sortBy] - b[dec._sortBy]);
         }
-        // Compare key-independently against original parsed rows in exact original order
         if (orderedRebuilt.length !== rows.length) return false;
         for (let i = 0; i < rows.length; i++) {
           const origR = rows[i];
@@ -1734,14 +2150,39 @@ EOF</pre>
         return true;
       };
 
+      const deltaDescList = Object.keys(deltas).map(k => {
+        if (fpScales[k]) return k + ' (x10^' + fpScales[k] + ' fixed-pt)';
+        if (isoKeys[k]) return k + ' (ISO ms)';
+        if (hexKeys[k]) return k + ' (hex reg)';
+        return k;
+      });
+
+      const schemaPlan = {
+        fmt: fmt,
+        records: n,
+        orderedKeys: orderedKeys,
+        groupKeys: groupKeys,
+        monotonicKey: monotonicKey,
+        intDeltaKeys: intDeltaKeys,
+        fpScales: fpScales,
+        isoKeys: isoKeys,
+        hexKeys: hexKeys,
+        boolKeys: boolKeys,
+        passKeys: passKeys,
+        wrapperInfo: wrapperInfo
+      };
+
+      const fmtLabel = fmt === 'json_wrapped' ? ('wrapped_json [.' + wrapperInfo.key + ']') : fmt;
+
       return {
         fmt,
-        summary: fmt + ' (' + n + ' records, ' + orderedKeys.length + ' fields)',
+        summary: fmtLabel + ' (' + n + ' records, ' + orderedKeys.length + ' fields)',
         raw: rawText,
         tier1: tier1Str,
         tier2: tier2Str,
-        tier1Note: 'Tier 1 (Drop-In valid ' + fmt.toUpperCase() + ', 0 client code): Canonicalized field order' + (groupKeys.length ? ' and grouped rows by (' + groupKeys.join(', ') + ')' : '') + ' so repeated strings sit at short LZ77 distances.',
-        tier2Note: 'Tier 2 (Reversible LZ77 Envelope): Contiguous typed columns + integer deltas (' + Object.keys(deltas).join(', ') + '). Restores all ' + n + ' records in exact original order.',
+        tier1Note: 'Tier 1 (Drop-In valid ' + fmtLabel.toUpperCase() + ', 0 client code): Canonicalized field order' + (groupKeys.length ? ' and de-interleaved rows by (' + groupKeys.join(', ') + ')' : '') + ' so repeated tokens sit at short LZ77 distances.',
+        tier2Note: 'Tier 2 (Reversible LZ77 Envelope): Contiguous typed columns + lossless deltas [' + (deltaDescList.join(', ') || 'columnar') + ']. Restores all ' + n + ' records 100% identically.',
+        schemaPlan: schemaPlan,
         verifyFn
       };
     }
@@ -1752,6 +2193,9 @@ EOF</pre>
     const state = {
       activeTab: 'xray',
       sampleKey: 'sensor',
+      uploadedFileName: 'sensor_50hz_burst.json',
+      activeFixLang: 'runbook',
+      tierMetrics: null,
       activeTier: 2, // 0 = raw, 1 = tier1 drop-in, 2 = tier2 envelope
       sourceRawText: SAMPLES.sensor.raw,
       brotli11Ref: SAMPLES.sensor.brotli11,
@@ -1876,19 +2320,38 @@ EOF</pre>
       const distBits = Math.max(5, Math.ceil(Math.log2(Math.max(2, windowSize))));
       let totalBits = 16;
 
+      const HASH_MASK = 32767;
+      const head = new Int32Array(HASH_MASK + 1).fill(-1);
+      const prev = new Int32Array(n).fill(-1);
+      const h3 = (i) => ((bytes[i] << 10) ^ (bytes[i + 1] << 5) ^ bytes[i + 2]) & HASH_MASK;
+      const pushHash = (i) => {
+        if (i + 2 < n) {
+          const h = h3(i);
+          prev[i] = head[h];
+          head[h] = i;
+        }
+      };
+
       while (pos < n) {
         let bestLen = 0, bestDist = 0;
         const startSearch = Math.max(0, pos - windowSize);
 
-        for (let cand = pos - 1; cand >= startSearch; cand--) {
-          if (bytes[cand] !== bytes[pos]) continue;
-          let len = 1;
+        if (pos + 2 < n) {
+          let cand = head[h3(pos)];
+          let chainSteps = 0;
           const limit = Math.min(maxMatch, n - pos);
-          while (len < limit && bytes[cand + len] === bytes[pos + len]) len++;
-          if (len >= minMatch && len > bestLen) {
-            bestLen = len;
-            bestDist = pos - cand;
-            if (bestLen >= 64) break;
+          while (cand >= startSearch && chainSteps < 96) {
+            chainSteps++;
+            if (bytes[cand + bestLen] === bytes[pos + bestLen] && bytes[cand] === bytes[pos]) {
+              let len = 1;
+              while (len < limit && bytes[cand + len] === bytes[pos + len]) len++;
+              if (len >= minMatch && len > bestLen) {
+                bestLen = len;
+                bestDist = pos - cand;
+                if (bestLen >= 96) break;
+              }
+            }
+            cand = prev[cand];
           }
         }
 
@@ -1900,6 +2363,7 @@ EOF</pre>
             bits: tokenBits, rawBits: bestLen * 8, slice: bytes.slice(pos, pos + bestLen)
           });
           totalBits += tokenBits;
+          for (let k = 0; k < bestLen; k++) pushHash(pos + k);
           pos += bestLen;
         } else {
           tokens.push({
@@ -1907,6 +2371,7 @@ EOF</pre>
             bits: 9, rawBits: 8, slice: bytes.slice(pos, pos + 1)
           });
           totalBits += 9;
+          pushHash(pos);
           pos++;
         }
       }
@@ -2084,7 +2549,10 @@ EOF</pre>
       document.getElementById('tier1Btn').classList.toggle('btn-active', tierNum === 1);
       document.getElementById('tier2Btn').classList.toggle('btn-active', tierNum === 2);
 
-      document.getElementById('payloadInput').value = state.inputText;
+      const MAX_TA_CHARS = 120000;
+      document.getElementById('payloadInput').value = state.inputText.length > MAX_TA_CHARS
+        ? (state.inputText.slice(0, MAX_TA_CHARS) + '\n/* ... [' + (state.inputText.length - MAX_TA_CHARS).toLocaleString() + ' more chars kept in full RAM benchmark & download] ... */')
+        : state.inputText;
       state.selectedTokenIdx = null;
       runFullXrayAnalysis();
     }
@@ -2119,12 +2587,23 @@ EOF</pre>
             : 'delta +' + Math.abs(vsBr) + '%') + ')';
       }
 
+      state.tierMetrics = {
+        rawBytes: rawU8.length,
+        gz0: gz0.bytes,
+        gz1: gz1.bytes,
+        gz2: gz2.bytes,
+        t1Pct: Number(t1Pct),
+        t2Pct: Number(t2Pct)
+      };
+
       strip.innerHTML =
         '<strong>LIVE GZIP BENCHMARK ON THIS SOURCE (' + rawU8.length.toLocaleString() + ' B raw):</strong> ' +
-        'Unshaped <code>gzip</code> = <strong>' + gz0.bytes + ' B</strong> | ' +
-        'Tier 1 (0 code) <code>gzip</code> = <span class="tag-blue">' + gz1.bytes + ' B (' + (gz1.bytes <= gz0.bytes ? '-' : '+') + Math.abs(t1Pct) + '%)</span> | ' +
-        'Tier 2 (envelope) <code>gzip</code> = <span class="tag-pos">' + gz2.bytes + ' B (' + (gz2.bytes <= gz0.bytes ? '-' : '+') + Math.abs(t2Pct) + '%)</span>' +
+        'Unshaped <code>gzip</code> = <strong>' + gz0.bytes.toLocaleString() + ' B</strong> | ' +
+        'Tier 1 (0 code) <code>gzip</code> = <span class="tag-blue">' + gz1.bytes.toLocaleString() + ' B (' + (gz1.bytes <= gz0.bytes ? '-' : '+') + Math.abs(t1Pct) + '%)</span> | ' +
+        'Tier 2 (envelope) <code>gzip</code> = <span class="tag-pos">' + gz2.bytes.toLocaleString() + ' B (' + (gz2.bytes <= gz0.bytes ? '-' : '+') + Math.abs(t2Pct) + '%)</span>' +
         brotliNote;
+
+      renderFixPackPanel();
     }
 
     async function runFullXrayAnalysis() {
@@ -2133,10 +2612,16 @@ EOF</pre>
       const bytes = encoder.encode(text);
       const origRawBytes = encoder.encode(state.sourceRawText || text).length;
 
+      const xrayBytes = bytes.length > 65536 ? bytes.subarray(0, 65536) : bytes;
       const shannon = computeShannon(bytes);
       const huffman = computeCanonicalHuffman(bytes, shannon.freq);
-      const lz77 = encodeLZ77(bytes, state.lzWindow);
-      const lzw = encodeLZW(bytes);
+      const lz77 = encodeLZ77(xrayBytes, state.lzWindow);
+      const lzw = encodeLZW(xrayBytes);
+      if (bytes.length > 65536) {
+        const scaleF = bytes.length / 65536;
+        lz77.totalBytes = Math.round(lz77.totalBytes * scaleF);
+        lzw.totalBytes = Math.round(lzw.totalBytes * scaleF);
+      }
 
       const [deflateRes, gzipRes] = await Promise.all([
         measureBrowserStream(bytes, 'deflate-raw'),
@@ -2603,12 +3088,592 @@ EOF</pre>
       document.getElementById('viewXray').classList.toggle('hidden', tabId !== 'xray');
       document.getElementById('viewCrossover').classList.toggle('hidden', tabId !== 'crossover');
       document.getElementById('viewCli').classList.toggle('hidden', tabId !== 'cli');
-
+      document.getElementById('viewFix').classList.toggle('hidden', tabId !== 'fix');
       document.querySelectorAll('.tab-nav-btn').forEach(btn => {
         btn.classList.toggle('btn-active', btn.dataset.tab === tabId);
       });
-
       if (tabId === 'crossover') updateCrossoverChart();
+      if (tabId === 'fix') renderFixPackPanel();
+    }
+
+    // =========================================================================
+    // SCHEMA-TAILORED FIX INSTRUCTIONS & WORKFLOW PORTING PACK GENERATOR
+    // =========================================================================
+    function sanitizeIdent(raw, fallback) {
+      const cleaned = String(raw || '').replace(/[^a-zA-Z0-9_]/g, '_').replace(/^([0-9])/, '_$1');
+      return cleaned || fallback || 'field_0';
+    }
+
+    function buildFixPackArtifacts() {
+      const b = state.tiersBundle;
+      const m = state.tierMetrics || { rawBytes: encoder.encode((b && b.raw) || '').length, gz0: 0, gz1: 0, gz2: 0, t1Pct: 0, t2Pct: 0 };
+      const srcName = state.uploadedFileName || (state.sampleKey ? (state.sampleKey + '_sample.json') : 'custom_payload.json');
+      const baseSlug = sanitizeIdent(srcName.replace(/\.[^.]+$/, ''), 'telemetry').toLowerCase();
+
+      if (!b || !b.raw) {
+        const emptyMsg = '# Load or paste a sensor/data file in Mode [1] first to generate tailored porting instructions.';
+        return {
+          baseSlug, srcName, recTier: 'Load data first',
+          schemaLbl: 'No file loaded', groupLbl: '--', deltaLbl: '--', scaleLbl: '--', savingsLbl: '--',
+          summaryHtml: 'Load a local file in Mode <code>[1] shaper &amp; byte-xray</code> first.',
+          files: {
+            runbook: { name: 'entropylab_fix_pack.md', content: emptyMsg },
+            c99: { name: 'entropylab_shaper.h', content: '/* Load a dataset first */' },
+            python: { name: 'entropylab_codec.py', content: emptyMsg },
+            ts: { name: 'entropylab_codec.js', content: '/* Load a dataset first */' }
+          }
+        };
+      }
+
+      const sp = b.schemaPlan;
+      const bestBytes = Math.min(m.gz0 || 9e9, m.gz1 || 9e9, m.gz2 || 9e9);
+      let recTier = 'Tier 2 (Columnar + Delta Envelope + Gzip)';
+      let recReason = 'Maximizes compression by de-interleaving channels and delta-encoding numeric/timestamp streams before DEFLATE.';
+      if (m.rawBytes < 110 || (m.gz0 > m.rawBytes && m.gz2 > m.rawBytes)) {
+        recTier = 'Send Raw (Disable Gzip Below ~128 B)';
+        recReason = 'Payload is below the RFC 1952 18-byte Gzip header + Huffman tree break-even threshold.';
+      } else if (b.fmt === 'svg' || (m.gz1 <= m.gz2 * 1.06 && m.gz1 < m.gz0 * 0.92)) {
+        recTier = 'Tier 1 (Drop-In Valid Format, 0 Consumer Code)';
+        recReason = 'Captures nearly all savings while remaining 100% native to existing parsers with zero decoder changes.';
+      }
+
+      const orderedKeys = (sp && sp.orderedKeys) ? sp.orderedKeys : ['value'];
+      const groupKeys = (sp && sp.groupKeys) ? sp.groupKeys : [];
+      const intDeltaKeys = (sp && sp.intDeltaKeys) ? sp.intDeltaKeys : [];
+      const fpScales = (sp && sp.fpScales) ? sp.fpScales : {};
+      const isoKeys = (sp && sp.isoKeys) ? sp.isoKeys : {};
+      const hexKeys = (sp && sp.hexKeys) ? sp.hexKeys : {};
+      const boolKeys = (sp && sp.boolKeys) ? sp.boolKeys : [];
+      const allDeltaNames = [
+        ...intDeltaKeys,
+        ...Object.keys(fpScales).map(k => k + ' (x10^' + fpScales[k] + ')'),
+        ...Object.keys(isoKeys).map(k => k + ' (ISO ms)'),
+        ...Object.keys(hexKeys).map(k => k + ' (hex)')
+      ];
+
+      const winBytes = Math.max(0, m.gz0 - bestBytes);
+      const winPct = m.gz0 > 0 ? (((m.gz0 - bestBytes) / m.gz0) * 100).toFixed(1) : '0.0';
+      const ratioX = bestBytes > 0 ? (m.gz0 / bestBytes).toFixed(2) : '1.00';
+
+      // 1. Embedded C99 Zero-Malloc Firmware Header (.h) tailored to exact uploaded columns
+      const gk = groupKeys[0] || null;
+      const structFields = [];
+      const cDeltaCols = [];
+      const cRawCols = [];
+      const usedCIds = new Set();
+      orderedKeys.forEach((k, idx) => {
+        let cid = sanitizeIdent(k, 'col_' + idx);
+        if (usedCIds.has(cid)) cid = cid + '_' + idx;
+        usedCIds.add(cid);
+
+        if (k === gk) {
+          structFields.push('  uint16_t ' + cid + '; /* Channel / group ID for "' + k + '" */');
+          cRawCols.push({ raw: k, cid: cid, kind: 'group' });
+        } else if (intDeltaKeys.includes(k) || isoKeys[k] || hexKeys[k]) {
+          const isTs = /ts|time|epoch/i.test(k) || Boolean(isoKeys[k]);
+          structFields.push('  ' + (isTs ? 'int64_t ' : 'int32_t ') + cid + '; /* Integer stream "' + k + '" (delta-encoded) */');
+          cDeltaCols.push({ raw: k, cid: cid, is64: isTs, scalePow: 0 });
+        } else if (fpScales[k]) {
+          const sc = Math.pow(10, fpScales[k]);
+          const fpCid = cid + '_x' + sc;
+          structFields.push('  int32_t ' + fpCid + '; /* Fixed-point "' + k + '" * ' + sc + ' (lossless float delta) */');
+          cDeltaCols.push({ raw: k, cid: fpCid, is64: false, scalePow: fpScales[k] });
+        } else if (boolKeys.includes(k)) {
+          structFields.push('  uint8_t ' + cid + '; /* Boolean 0/1 for "' + k + '" */');
+          cRawCols.push({ raw: k, cid: cid, kind: 'bool' });
+        } else {
+          structFields.push('  const char *' + cid + '; /* String field "' + k + '" */');
+          cRawCols.push({ raw: k, cid: cid, kind: 'str' });
+        }
+      });
+
+      const fpJsonPairs = Object.keys(fpScales).map(k => '\\"' + k.replace(/"/g, '') + '\\":' + fpScales[k]).join(',');
+      const kJsonList = orderedKeys.map(k => '\\"' + k.replace(/"/g, '') + '\\"').join(',');
+
+      const c99Lines = [
+        '/* ==========================================================================',
+        ' * entropylab_' + baseSlug + '_shaper.h',
+        ' * Auto-generated by EntropyLab for source: ' + srcName,
+        ' * Measured Gzip result: ' + m.gz0 + ' B unshaped -> ' + bestBytes + ' B shaped (-' + winPct + '%, ' + ratioX + 'x smaller)',
+        ' * Zero-malloc C99 shaper for STM32 / ESP32 / nRF52 / Zephyr + miniz DEFLATE.',
+        ' * ========================================================================== */',
+        '#ifndef ENTROPYLAB_SHAPER_H',
+        '#define ENTROPYLAB_SHAPER_H',
+        '',
+        '#include <stddef.h>',
+        '#include <stdint.h>',
+        '#include <stdio.h>',
+        '',
+        'typedef struct {',
+        structFields.join('\n'),
+        '} el_' + baseSlug + '_sample_t;',
+        '',
+        '/* Formats a batch of N samples into the lossless Tier-2 JSON envelope in caller-owned RAM.',
+        ' * Pipe out_buf[0..ret-1] straight into miniz tdefl_compress_mem_to_mem() or zlib gzip.',
+        ' * Returns number of bytes written (excluding NUL), or 0 if out_cap is too small. */',
+        'static inline size_t el_shape_' + baseSlug + '_batch(',
+        '    const el_' + baseSlug + '_sample_t *samples,',
+        '    size_t count,',
+        '    uint16_t *order_scratch, /* caller scratch array of length `count` */',
+        '    char *out_buf,',
+        '    size_t out_cap) {',
+        '  if (!samples || !order_scratch || !out_buf || count == 0 || out_cap < 128) return 0;',
+        '  for (size_t i = 0; i < count; i++) order_scratch[i] = (uint16_t)i;',
+        ''
+      ];
+
+      if (gk) {
+        const gkEntry = cRawCols.find(x => x.kind === 'group');
+        const gCid = gkEntry ? gkEntry.cid : sanitizeIdent(gk, 'ch');
+        c99Lines.push(
+          '  /* Stable insertion sort by physical channel/group "' + gk + '" so each channel sits contiguous in LZ77 window */',
+          '  for (size_t i = 1; i < count; i++) {',
+          '    uint16_t key_idx = order_scratch[i];',
+          '    uint16_t key_grp = samples[key_idx].' + gCid + ';',
+          '    size_t j = i;',
+          '    while (j > 0 && samples[order_scratch[j - 1]].' + gCid + ' > key_grp) {',
+          '      order_scratch[j] = order_scratch[j - 1];',
+          '      j--;',
+          '    }',
+          '    order_scratch[j] = key_idx;',
+          '  }',
+          ''
+        );
+      }
+
+      c99Lines.push(
+        '  size_t pos = 0;',
+        '  #define EL_APPEND(...) do { \\',
+        '    int _w = snprintf(out_buf + pos, out_cap - pos, __VA_ARGS__); \\',
+        '    if (_w < 0 || (size_t)_w >= out_cap - pos) return 0; \\',
+        '    pos += (size_t)_w; \\',
+        '  } while (0)',
+        '',
+        '  EL_APPEND("{\\"_fmt\\":\\"json_array\\",\\"k\\":[%s],\\"n\\":%zu", "' + kJsonList + '", count);'
+      );
+      if (fpJsonPairs) {
+        c99Lines.push('  EL_APPEND(",\\"fp\\":{%s}", "' + fpJsonPairs + '");');
+      }
+      if (boolKeys.length > 0) {
+        const bJson = boolKeys.map(k => '\\"' + k.replace(/"/g, '') + '\\"').join(',');
+        c99Lines.push('  EL_APPEND(",\\"b\\":[%s]", "' + bJson + '");');
+      }
+      const monoKey = (sp && sp.monotonicKey) ? sp.monotonicKey : null;
+      if (monoKey) {
+        c99Lines.push(
+          '  /* Monotonic timestamp/sequence key "' + monoKey + '" restores arrival order with 0 index-array overhead */',
+          '  EL_APPEND(",\\"_sortBy\\":\\"%s\\"", "' + monoKey.replace(/"/g, '') + '");'
+        );
+      } else if (gk) {
+        c99Lines.push(
+          '  /* Emit inverse permutation _ord so cloud ingest restores exact arrival sequence 0..count-1 */',
+          '  EL_APPEND(",\\"_ord\\":[");',
+          '  for (size_t orig = 0; orig < count; orig++) {',
+          '    size_t sorted_pos = 0;',
+          '    for (size_t s = 0; s < count; s++) { if (order_scratch[s] == orig) { sorted_pos = s; break; } }',
+          '    EL_APPEND(orig == 0 ? "%zu" : ",%zu", sorted_pos);',
+          '  }',
+          '  EL_APPEND("]");'
+        );
+      }
+      if (cDeltaCols.length > 0) {
+        c99Lines.push('  EL_APPEND(",\\"d\\":{");');
+        cDeltaCols.forEach((dc, dIdx) => {
+          const fmtSpec = dc.is64 ? '%lld' : '%ld';
+          const castType = dc.is64 ? 'long long' : 'long';
+          c99Lines.push(
+            '  EL_APPEND("' + (dIdx > 0 ? ',' : '') + '\\"' + dc.raw.replace(/"/g, '') + '\\":[");',
+            '  for (size_t i = 0; i < count; i++) {',
+            '    ' + castType + ' cur = (' + castType + ')samples[order_scratch[i]].' + dc.cid + ';',
+            '    ' + castType + ' prev = i == 0 ? 0 : (' + castType + ')samples[order_scratch[i - 1]].' + dc.cid + ';',
+            '    EL_APPEND(i == 0 ? "' + fmtSpec + '" : ",' + fmtSpec + '", i == 0 ? cur : (cur - prev));',
+            '  }',
+            '  EL_APPEND("]");'
+          );
+        });
+        c99Lines.push('  EL_APPEND("}");');
+      }
+      if (cRawCols.length > 0) {
+        c99Lines.push('  EL_APPEND(",\\"c\\":{");');
+        cRawCols.forEach((rc, rIdx) => {
+          c99Lines.push('  EL_APPEND("' + (rIdx > 0 ? ',' : '') + '\\"' + rc.raw.replace(/"/g, '') + '\\":[");');
+          if (rc.kind === 'group' || rc.kind === 'bool') {
+            c99Lines.push(
+              '  for (size_t i = 0; i < count; i++) {',
+              '    EL_APPEND(i == 0 ? "%u" : ",%u", (unsigned)samples[order_scratch[i]].' + rc.cid + ');',
+              '  }'
+            );
+          } else {
+            c99Lines.push(
+              '  for (size_t i = 0; i < count; i++) {',
+              '    const char *sv = samples[order_scratch[i]].' + rc.cid + ';',
+              '    EL_APPEND(i == 0 ? "\\"%s\\"" : ",\\"%s\\"", sv ? sv : "");',
+              '  }'
+            );
+          }
+          c99Lines.push('  EL_APPEND("]");');
+        });
+        c99Lines.push('  EL_APPEND("}");');
+      }
+      c99Lines.push(
+        '  EL_APPEND("}");',
+        '  #undef EL_APPEND',
+        '  return pos;',
+        '}',
+        '',
+        '#endif /* ENTROPYLAB_SHAPER_H */'
+      );
+      const c99Code = c99Lines.join('\n');
+
+      // 2. Python 3 Production Encoder & Cloud Ingest Decoder (.py)
+      const DQ3 = '"""';
+      const pyCode = [
+        '#!/usr/bin/env python3',
+        DQ3,
+        'entropylab_' + baseSlug + '_codec.py',
+        'Production shaper + lossless cloud ingest decoder generated by EntropyLab for: ' + srcName,
+        'Measured Gzip benchmark: ' + m.gz0 + ' B unshaped -> ' + bestBytes + ' B shaped (-' + winPct + '%, ' + ratioX + 'x smaller)',
+        'Zero external dependencies (uses standard library gzip, json, csv).',
+        DQ3,
+        'from datetime import datetime, timezone',
+        'import csv, gzip, io, json, re, sys',
+        '',
+        'SCHEMA_KEYS = ' + JSON.stringify(orderedKeys),
+        'GROUP_KEY = ' + (gk ? JSON.stringify(gk) : 'None'),
+        'FP_SCALES = ' + JSON.stringify(fpScales),
+        '',
+        'def shape_records_to_gzip(rows, group_key=GROUP_KEY, compresslevel=6):',
+        '    ' + DQ3 + 'De-interleaves records by channel/group and delta-encodes numeric streams into standard Gzip.' + DQ3,
+        '    if not rows:',
+        '        return gzip.compress(b"[]", compresslevel=compresslevel)',
+        '    keys = list(dict.fromkeys(list(SCHEMA_KEYS) + [k for r in rows for k in r.keys()]))',
+        '    keys = [k for k in keys if any(k in r for r in rows)]',
+        '    indexed = list(enumerate(rows))',
+        '    if group_key and all(group_key in r for r in rows):',
+        '        indexed.sort(key=lambda pair: (pair[1][group_key] if isinstance(pair[1][group_key], int) else str(pair[1][group_key]), pair[0]))',
+        '    s_rows = [{k: r[k] for k in keys if k in r} for _, r in indexed]',
+        '    cols, deltas, fp, iso_meta, hex_meta, b_keys = {}, {}, {}, {}, {}, []',
+        '    for k in keys:',
+        '        vals = [r.get(k) for r in s_rows]',
+        '        if all(isinstance(v, bool) for v in vals):',
+        '            cols[k] = [1 if v else 0 for v in vals]',
+        '            b_keys.append(k)',
+        '        elif k != group_key and len(vals) > 1 and all(type(v) is int and abs(v) < 10**14 for v in vals):',
+        '            deltas[k] = [vals[0]] + [vals[i] - vals[i - 1] for i in range(1, len(vals))]',
+        '        elif k != group_key and len(vals) > 1 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):',
+        '            pw = FP_SCALES.get(k, 0)',
+        '            if not pw:',
+        '                for cand_p in range(1, 7):',
+        '                    sc = 10 ** cand_p',
+        '                    if all(round(round(v * sc) / sc, cand_p) == v for v in vals):',
+        '                        pw = cand_p; break',
+        '            if pw:',
+        '                sc = 10 ** pw',
+        '                iv = [round(v * sc) for v in vals]',
+        '                deltas[k] = [iv[0]] + [iv[i] - iv[i - 1] for i in range(1, len(iv))]',
+        '                fp[k] = pw',
+        '            else:',
+        '                cols[k] = vals',
+        '        elif k != group_key and len(vals) > 1 and all(isinstance(v, str) and re.fullmatch(r"0[xX][0-9a-fA-F]{1,8}", v) and len(v) == len(vals[0]) for v in vals):',
+        '            pf, wd = vals[0][:2], len(vals[0]) - 2',
+        '            up = 1 if any(re.search(r"[A-F]", v[2:]) for v in vals) else 0',
+        '            iv = [int(v[2:], 16) for v in vals]',
+        '            deltas[k] = [iv[0]] + [iv[i] - iv[i - 1] for i in range(1, len(iv))]',
+        '            hex_meta[k] = {"p": pf, "w": wd, "u": up}',
+        '        elif k != group_key and len(vals) > 1 and all(isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}\.\d{3}Z?", v) for v in vals):',
+        '            ms = [int(datetime.fromisoformat(v.replace(" ", "T").rstrip("Z") + "+00:00").timestamp() * 1000) for v in vals]',
+        '            deltas[k] = [ms[0]] + [ms[i] - ms[i - 1] for i in range(1, len(ms))]',
+        '            iso_meta[k] = "T" if "T" in vals[0] else ("space" if vals[0].endswith("Z") else "space_noz")',
+        '        else:',
+        '            cols[k] = vals',
+        '    mono_k = next((k for k in keys if k != group_key and all(type(r.get(k)) is int for r in rows) and all(rows[i][k] > rows[i - 1][k] for i in range(1, len(rows)))), None)',
+        '    env = {"_fmt": "json_array", "k": keys, "n": len(rows)}',
+        '    if b_keys: env["b"] = b_keys',
+        '    if fp: env["fp"] = fp',
+        '    if iso_meta: env["iso"] = iso_meta',
+        '    if hex_meta: env["hex"] = hex_meta',
+        '    if mono_k:',
+        '        env["_sortBy"] = mono_k',
+        '    elif group_key and all(group_key in r for r in rows):',
+        '        inv = [0] * len(rows)',
+        '        for sorted_pos, (orig_i, _) in enumerate(indexed):',
+        '            inv[orig_i] = sorted_pos',
+        '        env["_ord"] = inv',
+        '    if deltas: env["d"] = deltas',
+        '    if cols: env["c"] = cols',
+        '    payload = json.dumps(env, separators=(",", ":")).encode("utf-8")',
+        '    return gzip.compress(payload, compresslevel=compresslevel)',
+        '',
+        'def unshape_gzip_to_records(gz_bytes):',
+        '    ' + DQ3 + 'Decompresses standard Gzip and unpacks Tier-2 envelope (or passes through standard JSON) losslessly.' + DQ3,
+        '    raw = gzip.decompress(gz_bytes).decode("utf-8")',
+        '    env = json.loads(raw)',
+        '    if not isinstance(env, dict) or "k" not in env or "n" not in env:',
+        '        return env',
+        '    cols = dict(env.get("c", {}))',
+        '    fp = env.get("fp", {})',
+        '    iso = env.get("iso", {})',
+        '    hex_m = env.get("hex", {})',
+        '    b_set = set(env.get("b", []))',
+        '    for k, dv in env.get("d", {}).items():',
+        '        acc = 0',
+        '        out = []',
+        '        for i, step in enumerate(dv):',
+        '            acc = step if i == 0 else acc + step',
+        '            if k in fp:',
+        '                out.append(round(acc / (10 ** fp[k]), fp[k]))',
+        '            elif k in iso:',
+        '                dt = datetime.fromtimestamp(acc / 1000.0, tz=timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")',
+        '                out.append(dt.replace("T", " ") if iso[k] == "space" else (dt.replace("T", " ")[:-1] if iso[k] == "space_noz" else dt))',
+        '            elif k in hex_m:',
+        '                hx = format(acc & 0xFFFFFFFF, f"0{hex_m[k][\'w\']}x")',
+        '                out.append(hex_m[k]["p"] + (hx.upper() if hex_m[k].get("u") else hx))',
+        '            else:',
+        '                out.append(acc)',
+        '        cols[k] = out',
+        '    rows = []',
+        '    for i in range(env["n"]):',
+        '        r = {}',
+        '        for k in env["k"]:',
+        '            v = cols[k][i]',
+        '            if k in b_set: v = (v == 1)',
+        '            if v is not None: r[k] = v',
+        '        rows.append(r)',
+        '    if "_ord" in env:',
+        '        rows = [rows[pos] for pos in env["_ord"]]',
+        '    elif "_sortBy" in env:',
+        '        sb = env["_sortBy"]',
+        '        rows = sorted(rows, key=lambda x: x[sb])',
+        '    if "_wrap" in env:',
+        '        out_root = dict(env["_wrap"].get("meta", {}))',
+        '        out_root[env["_wrap"]["key"]] = rows',
+        '        return out_root',
+        '    return rows',
+        '',
+        'if __name__ == "__main__":',
+        '    if len(sys.argv) > 1:',
+        '        txt = open(sys.argv[1], encoding="utf-8").read().strip()',
+        '        if sys.argv[1].endswith(".csv"):',
+        '            rows = list(csv.DictReader(io.StringIO(txt)))',
+        '            for k in list(rows[0].keys()):',
+        '                if all(re.fullmatch(r"-?(?:0|[1-9]\\d*)", r[k]) for r in rows):',
+        '                    for r in rows: r[k] = int(r[k])',
+        '                elif all(re.fullmatch(r"-?\\d+\\.\\d+", r[k]) for r in rows):',
+        '                    for r in rows: r[k] = float(r[k])',
+        '        elif sys.argv[1].endswith((".jsonl", ".ndjson")):',
+        '            rows = [json.loads(line) for line in txt.splitlines() if line.strip()]',
+        '        else:',
+        '            rows = json.loads(txt)',
+        '            if isinstance(rows, dict):',
+        '                ak = [k for k, v in rows.items() if isinstance(v, list) and v and isinstance(v[0], dict)]',
+        '                if ak: rows = rows[ak[0]]',
+        '        naive_gz = len(gzip.compress(json.dumps(rows, separators=(",", ":")).encode()))',
+        '        shaped_gz = shape_records_to_gzip(rows)',
+        '        restored = unshape_gzip_to_records(shaped_gz)',
+        '        assert restored == rows, "Mismatch on round-trip!"',
+        '        pct = (naive_gz - len(shaped_gz)) / max(1, naive_gz) * 100',
+        '        print(f"Verified 100% lossless on {len(rows)} records: naive_gzip={naive_gz} B -> shaped_gzip={len(shaped_gz)} B (-{pct:.1f}%)")',
+        '    else:',
+        '        print("Usage: python3 entropylab_' + baseSlug + '_codec.py ' + srcName + '")'
+      ].join('\n');
+
+      // 3. JavaScript / TypeScript Encoder & Decoder (.js)
+      const tsUnpackerFn = [
+        'export function unpackTier2(env) {',
+        '  const cols = Object.assign({}, env.c), fp = env.fp || {}, iso = env.iso || {}, hex = env.hex || {}, bSet = new Set(env.b || []);',
+        '  for (const [k, dv] of Object.entries(env.d || {})) {',
+        '    let acc = 0;',
+        '    cols[k] = dv.map((step, i) => {',
+        '      acc = i === 0 ? step : acc + step;',
+        '      if (fp[k]) return +(acc / Math.pow(10, fp[k])).toFixed(fp[k]);',
+        '      if (iso[k]) { const t = new Date(acc).toISOString(); return iso[k] === "space" ? t.replace("T", " ") : (iso[k] === "space_noz" ? t.replace("T", " ").slice(0, -1) : t); }',
+        '      if (hex[k]) { const h = (acc >>> 0).toString(16).padStart(hex[k].w, "0"); return hex[k].p + (hex[k].u ? h.toUpperCase() : h); }',
+        '      return acc;',
+        '    });',
+        '  }',
+        '  if (env._fmt === "geojson_1e6") {',
+        '    const coords = cols.lon.map((x, i) => [+(x / 1e6).toFixed(6), +(cols.lat[i] / 1e6).toFixed(6)]);',
+        '    return { type: "FeatureCollection", features: [{ type: "Feature", properties: env.props, geometry: { type: "LineString", coordinates: coords } }] };',
+        '  }',
+        '  let rows = Array.from({ length: env.n }, (_, i) =>',
+        '    Object.fromEntries(env.k.filter(k => cols[k][i] !== null && cols[k][i] !== undefined).map(k => [k, bSet.has(k) ? cols[k][i] === 1 : cols[k][i]]))',
+        '  );',
+        '  if (env._ord) rows = env._ord.map(pos => rows[pos]);',
+        '  else if (env._sortBy) rows = rows.slice().sort((a, b) => a[env._sortBy] - b[env._sortBy]);',
+        '  return env._wrap ? Object.assign({}, env._wrap.meta, { [env._wrap.key]: rows }) : rows;',
+        '}'
+      ].join('\n');
+
+      const tsCode = [
+        '/**',
+        ' * entropylab_' + baseSlug + '_codec.js',
+        ' * Zero-dependency JS/TS shaper + unpacker generated by EntropyLab for: ' + srcName,
+        ' * Measured Gzip result: ' + m.gz0 + ' B unshaped -> ' + bestBytes + ' B shaped (-' + winPct + '%, ' + ratioX + 'x smaller)',
+        ' */',
+        'const GROUP_KEY = ' + (gk ? JSON.stringify(gk) : 'null') + ';',
+        'const FP_SCALES = ' + JSON.stringify(fpScales) + ';',
+        '',
+        'export function packTier2(rows, groupKey = GROUP_KEY) {',
+        '  if (!Array.isArray(rows) || rows.length === 0) return JSON.stringify(rows || []);',
+        '  const keySet = new Set();',
+        '  rows.forEach(r => Object.keys(r).forEach(k => keySet.add(k)));',
+        '  const allKeys = Array.from(keySet);',
+        '  const keys = groupKey && allKeys.includes(groupKey)',
+        '    ? [groupKey, ...allKeys.filter(k => k !== groupKey)]',
+        '    : allKeys;',
+        '  const indexed = rows.map((r, origIdx) => ({ r, origIdx }));',
+        '  if (groupKey && allKeys.includes(groupKey)) {',
+        '    indexed.sort((a, b) => {',
+        '      const va = a.r[groupKey], vb = b.r[groupKey];',
+        '      if (typeof va === "number" && typeof vb === "number") return (va - vb) || (a.origIdx - b.origIdx);',
+        '      return String(va ?? "").localeCompare(String(vb ?? "")) || (a.origIdx - b.origIdx);',
+        '    });',
+        '  }',
+        '  const sortedRows = indexed.map(x => x.r);',
+        '  const cols = {}, deltas = {}, fp = {}, bKeys = [];',
+        '  for (const k of keys) {',
+        '    const vals = sortedRows.map(r => (k in r ? r[k] : null));',
+        '    if (vals.every(v => typeof v === "boolean")) {',
+        '      cols[k] = vals.map(v => (v ? 1 : 0));',
+        '      bKeys.push(k);',
+        '    } else if (k !== groupKey && vals.length > 1 && vals.every(v => typeof v === "number" && Number.isInteger(v) && Math.abs(v) < 1e14)) {',
+        '      deltas[k] = vals.map((v, i) => (i === 0 ? v : v - vals[i - 1]));',
+        '    } else if (k !== groupKey && FP_SCALES[k] && vals.every(v => typeof v === "number" && Number.isFinite(v))) {',
+        '      const sc = Math.pow(10, FP_SCALES[k]);',
+        '      const iv = vals.map(v => Math.round(v * sc));',
+        '      deltas[k] = iv.map((v, i) => (i === 0 ? v : v - iv[i - 1]));',
+        '      fp[k] = FP_SCALES[k];',
+        '    } else {',
+        '      cols[k] = vals;',
+        '    }',
+        '  }',
+        '  const env = { _fmt: "json_array", k: keys, n: rows.length };',
+        '  if (bKeys.length) env.b = bKeys;',
+        '  if (Object.keys(fp).length) env.fp = fp;',
+        '  const monoKey = keys.find(k => k !== groupKey && rows.every(r => Number.isInteger(r[k])) && rows.every((r, i) => i === 0 || r[k] > rows[i - 1][k]));',
+        '  if (monoKey) {',
+        '    env._sortBy = monoKey;',
+        '  } else if (groupKey && allKeys.includes(groupKey)) {',
+        '    const inv = new Array(rows.length);',
+        '    indexed.forEach((item, sortedPos) => { inv[item.origIdx] = sortedPos; });',
+        '    env._ord = inv;',
+        '  }',
+        '  if (Object.keys(deltas).length) env.d = deltas;',
+        '  if (Object.keys(cols).length) env.c = cols;',
+        '  return JSON.stringify(env);',
+        '}',
+        '',
+        tsUnpackerFn
+      ].join('\n');
+
+      // 4. Complete Engineering Migration Runbook (.md)
+      const whyBottlenecks = [];
+      if (gk) {
+        whyBottlenecks.push('- **Multiplexed / interleaved channel rows (`' + gk + '`):** Consecutive samples switch across channels/devices row by row, creating large step-to-step numeric jumps that prevent `DEFLATE`/`gzip` from finding long backreferences. De-interleaving `' + gk + '` inside each transmit burst places identical channel baselines adjacent in the 32 KB LZ77 window.');
+      }
+      if (allDeltaNames.length > 0) {
+        whyBottlenecks.push('- **Full-width numeric & timestamp literals (`' + allDeltaNames.join('`, `') + '`):** Repeating 10-to-13-digit timestamps, counters, or float strings burns literal Huffman bits on every sample. Storing first-order integer/fixed-point deltas turns steady sampling intervals and smooth sensor readings into long runs of identical small integers (`0, 1, -1, 20, 20...`).');
+      }
+      if (orderedKeys.length >= 2) {
+        whyBottlenecks.push('- **Repeated row-major field names (`' + orderedKeys.join('`, `') + '`):** Row-major serialization repeats schema keys on every record and separates same-type values by dozens of unrelated bytes. Transposing into contiguous typed arrays emits each key once per packet.');
+      }
+
+      const runbookMd = [
+        '# EntropyLab Compression Fix & Workflow Migration Pack',
+        '',
+        '- **Evaluated Source:** `' + srcName + '` (`' + b.summary + '`)',
+        '- **Raw Uncompressed Size:** `' + m.rawBytes.toLocaleString() + ' B`',
+        '- **Baseline Unshaped `gzip`:** `' + m.gz0.toLocaleString() + ' B`',
+        '- **Tier 1 (Drop-In, 0 Consumer Code) `gzip`:** `' + m.gz1.toLocaleString() + ' B` (`' + (m.gz1 <= m.gz0 ? '-' : '+') + Math.abs(m.t1Pct) + '%`)',
+        '- **Tier 2 (Columnar + Lossless Delta Envelope) `gzip`:** `' + m.gz2.toLocaleString() + ' B` (`' + (m.gz2 <= m.gz0 ? '-' : '+') + Math.abs(m.t2Pct) + '%`)',
+        '- **Net Wire Savings:** **`-' + winBytes.toLocaleString() + ' B` per burst (`-' + winPct + '%`, `' + ratioX + 'x` smaller in standard 1996 `gzip` / `DEFLATE`, 100% lossless verified)**',
+        '- **Recommended Production Path:** **' + recTier + '** (' + recReason + ')',
+        '',
+        '## 1. Root-Cause Diagnosis on Your Data',
+        ...(whyBottlenecks.length ? whyBottlenecks : ['- Canonicalizing field order and grouping repeated substrings shortens LZ77 lookback distances inside standard `gzip`.']),
+        '',
+        '## 2. Step-by-Step Workflow Porting Checklist',
+        '1. **Keep `gzip` / `DEFLATE` on the wire:** Do not migrate endpoints to custom binary codecs or high-RAM `brotli -q 11`. Standard `Content-Encoding: gzip` (or `miniz` 32 KB `DEFLATE` on bare-metal MCUs) already achieves the `' + bestBytes.toLocaleString() + ' B` result once the buffer is shaped.',
+        (recTier.startsWith('Tier 1')
+          ? '2. **Apply Tier 1 at serialization time (0 client changes):** Emit fields in canonical order (`' + orderedKeys.join(', ') + '`)' + (gk ? ' and sort each batch window by `' + gk + '`' : '') + (b.fmt === 'svg' ? ' using W3C relative `l dx dy` path commands' : '') + '. Existing consumers parse it untouched.'
+          : '2. **Apply Tier 2 batch shaping before `gzip`:** Buffer `N` readings per flush window (e.g., 50 to 500 samples), run the shaper below (`el_shape_' + baseSlug + '_batch` in C firmware, `shape_records_to_gzip` in Python, or `packTier2` in JS/TS), and compress with standard `gzip`/`DEFLATE`.'),
+        '3. **Unpack at cloud ingest (Tier 2 only):** Decompress `gzip` normally, then call `unshape_gzip_to_records()` (Python) or `unpackTier2()` (Node/TS/Browser) to restore the exact original records in their exact arrival order before writing to your database.',
+        '4. **Guard tiny single-sample packets:** Set `gzip_min_length 128;` on reverse proxies / gateways so single-row ACKs or heartbeats under ~128 B are not expanded by the 18-byte RFC 1952 Gzip header.',
+        '',
+        '## 3. Embedded C99 Firmware Shaper (`entropylab_' + baseSlug + '_shaper.h`)',
+        '```c',
+        c99Code,
+        '```',
+        '',
+        '## 4. Python 3 Encoder & Cloud Ingest Decoder (`entropylab_' + baseSlug + '_codec.py`)',
+        '```python',
+        pyCode,
+        '```',
+        '',
+        '## 5. JavaScript / TypeScript Codec (`entropylab_' + baseSlug + '_codec.js`)',
+        '```javascript',
+        tsCode,
+        '```',
+        ''
+      ].join('\n');
+
+      return {
+        baseSlug,
+        srcName,
+        recTier,
+        schemaLbl: srcName + ' (' + (sp ? sp.records : '--') + ' rows)',
+        groupLbl: gk ? ('De-interleaved by "' + gk + '"') : 'Sequential order (no channel split needed)',
+        deltaLbl: allDeltaNames.length ? (allDeltaNames.length + ' delta stream(s)') : 'Columnar transpose',
+        scaleLbl: allDeltaNames.length ? allDeltaNames.slice(0, 3).join(', ') : 'Pass-through fields',
+        savingsLbl: m.gz0 + ' B -> ' + bestBytes + ' B gzip (-' + winPct + '%, ' + ratioX + 'x)',
+        summaryHtml:
+          '<strong>READY TO PORT FOR <code>' + escapeHtml(srcName) + '</code>:</strong> ' +
+          'Unshaped <code>gzip</code> <strong>' + m.gz0.toLocaleString() + ' B</strong> -&gt; Shaped <code>gzip</code> <strong>' + bestBytes.toLocaleString() + ' B</strong> ' +
+          '(<span class="tag-pos">-' + winPct + '% / ' + ratioX + 'x smaller</span>, 100% lossless). ' +
+          'Download the full Markdown migration bundle or grab the C99 / Python / JS code below.',
+        files: {
+          runbook: { name: 'entropylab_fix_pack_' + baseSlug + '.md', content: runbookMd },
+          c99: { name: 'entropylab_' + baseSlug + '_shaper.h', content: c99Code },
+          python: { name: 'entropylab_' + baseSlug + '_codec.py', content: pyCode },
+          ts: { name: 'entropylab_' + baseSlug + '_codec.js', content: tsCode }
+        }
+      };
+    }
+
+    function renderFixPackPanel() {
+      const box = document.getElementById('fixGeneratedCodeBox');
+      if (!box) return;
+      const pack = buildFixPackArtifacts();
+      document.getElementById('fixPackSummaryStrip').innerHTML = pack.summaryHtml;
+      document.getElementById('fixStatSchema').textContent = pack.schemaLbl;
+      document.getElementById('fixStatGroup').textContent = pack.groupLbl;
+      document.getElementById('fixStatDeltas').textContent = pack.deltaLbl;
+      document.getElementById('fixStatScaleNote').textContent = pack.scaleLbl;
+      document.getElementById('fixStatRecTier').textContent = pack.recTier.split(' (')[0];
+      document.getElementById('fixStatSavings').textContent = pack.savingsLbl;
+
+      const lang = state.activeFixLang || 'runbook';
+      const activeFile = pack.files[lang] || pack.files.runbook;
+      document.getElementById('fixActiveFilenameLbl').textContent = 'file: ' + activeFile.name;
+      box.textContent = activeFile.content;
+
+      document.querySelectorAll('.fix-lang-btn').forEach(btn => {
+        btn.classList.toggle('btn-active', btn.dataset.fixLang === lang);
+      });
+    }
+
+    function triggerTextFileDownload(filename, textContent) {
+      const bytes = encoder.encode(textContent);
+      const blob = new Blob([bytes], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('downloaded ' + filename + ' (' + bytes.length.toLocaleString() + ' B)');
     }
 
     function dismissIntro(targetTab, fmtKey, clearForUser) {
@@ -2783,6 +3848,8 @@ EOF</pre>
           const key = btn.dataset.fmt;
           const s = SAMPLES[key];
           if (!s) return;
+          const extMap = { sensor: 'sensor_50hz_burst.json', json: 'api_telemetry.json', svg: 'vector_path.svg', ndjson: 'http_events.jsonl', csv: 'market_ticks.csv', geojson: 'gps_trace.geojson', tiny: 'tiny_ack.json' };
+          state.uploadedFileName = extMap[key] || (key + '.json');
           loadSourcePayload(s.raw, key, s.brotli11);
           showToast('loaded ' + s.label);
         });
@@ -2813,15 +3880,30 @@ EOF</pre>
         showToast('ready: paste your data into STDIN');
       });
 
-      // File upload & drag-drop
+      // File upload & drag-drop (supports up to 5 MB cleanly on whole-record boundaries)
+      function trimLargePayloadOnRecordBoundary(rawText, byteLen) {
+        const MAX_BYTES = 5 * 1024 * 1024;
+        if (byteLen <= MAX_BYTES) return { text: rawText, trimmedNote: '' };
+        const cut = rawText.slice(0, 2 * 1024 * 1024);
+        const lastNl = cut.lastIndexOf('\n');
+        if (lastNl > 0 && !cut.trimStart().startsWith('[') && !cut.trimStart().startsWith('{')) {
+          return { text: cut.slice(0, lastNl), trimmedNote: ' (sampled first 2 MB of complete lines)' };
+        }
+        return { text: rawText, trimmedNote: '' };
+      }
+
       const handleUserFile = (file) => {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          const buf = new Uint8Array(reader.result).slice(0, 65536);
-          const text = decoder.decode(buf);
-          loadSourcePayload(text, '', null, 1);
-          showToast('loaded ' + file.name + ' (' + buf.length.toLocaleString() + ' B)');
+          const fullBuf = new Uint8Array(reader.result);
+          const fullText = decoder.decode(fullBuf);
+          const prep = trimLargePayloadOnRecordBoundary(fullText, fullBuf.length);
+          state.uploadedFileName = file.name || 'uploaded_sensor_data.json';
+          const tempCheck = analyzeAndBuildTiers(prep.text);
+          const bestStartTier = tempCheck.fmt === 'svg' ? 1 : (tempCheck.fmt === 'json_object' || tempCheck.fmt === 'text' ? 1 : 2);
+          loadSourcePayload(prep.text, '', null, bestStartTier);
+          showToast('loaded ' + file.name + ' (' + fullBuf.length.toLocaleString() + ' B)' + prep.trimmedNote);
         };
         reader.readAsArrayBuffer(file);
       };
@@ -2840,8 +3922,9 @@ EOF</pre>
 
       // Live typing in STDIN updates user's custom raw source automatically
       inputEl.addEventListener('input', () => {
-        const val = inputEl.value.slice(0, 65536);
+        const val = inputEl.value;
         state.sampleKey = '';
+        state.uploadedFileName = 'pasted_payload.' + (val.trim().startsWith('<svg') ? 'svg' : (val.includes(',') && !val.trim().startsWith('{') && !val.trim().startsWith('[') ? 'csv' : 'json'));
         state.brotli11Ref = null;
         state.sourceRawText = val;
         state.tiersBundle = analyzeAndBuildTiers(val);
@@ -2950,6 +4033,35 @@ EOF</pre>
 
       document.getElementById('copyCliScriptBtn').addEventListener('click', () => {
         copyTextWithFallback(document.getElementById('cliScriptBlock').textContent, 'copied python3 CLI benchmark tool');
+      });
+
+      document.getElementById('openFixPackInlineBtn').addEventListener('click', () => {
+        switchTab('fix');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      document.querySelectorAll('.fix-lang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeFixLang = btn.dataset.fixLang || 'runbook';
+          renderFixPackPanel();
+        });
+      });
+
+      document.getElementById('downloadFullFixPackBtn').addEventListener('click', () => {
+        const pack = buildFixPackArtifacts();
+        triggerTextFileDownload(pack.files.runbook.name, pack.files.runbook.content);
+      });
+
+      document.getElementById('downloadCodeArtifactBtn').addEventListener('click', () => {
+        const pack = buildFixPackArtifacts();
+        const f = pack.files[state.activeFixLang] || pack.files.runbook;
+        triggerTextFileDownload(f.name, f.content);
+      });
+
+      document.getElementById('copyActiveFixTabBtn').addEventListener('click', () => {
+        const pack = buildFixPackArtifacts();
+        const f = pack.files[state.activeFixLang] || pack.files.runbook;
+        copyTextWithFallback(f.content, 'copied ' + f.name);
       });
 
       switchTab(state.activeTab);
