@@ -782,7 +782,7 @@
     /* Briefing Sheet & Modal */
     .intro-sheet { max-width: 1080px; margin: 16px auto 40px; padding: 0 16px; }
     .intro-card { background: #ffffff; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
-    .intro-topbar { background: #0f172a; color: #ffffff; padding: 9px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 12px; }
+    .intro-topbar { background: #f8fafc; color: #0f172a; border-bottom: 1px solid var(--rule); padding: 10px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; font-size: 12.5px; }
     .intro-body { padding: 16px 18px; }
     .intro-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule-light); }
     .intro-sec-title { font-weight: 800; font-size: 12.5px; margin: 0 0 8px 0; color: var(--ink); }
@@ -901,13 +901,13 @@
   <!-- ==================================================================== -->
   <!-- FIRST-LOAD EXITABLE BRIEFING SCREEN                                  -->
   <!-- ==================================================================== -->
-  <div id="introScreen" class="intro-sheet hidden">
+  <div id="introScreen" class="intro-sheet">
     <div class="intro-card">
       <div class="intro-topbar">
         <span>EntropyLab :: Compressor-Aware Shaping for Sensor &amp; Wire Formats</span>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <a href="https://github.com/joescanlin/entropylab" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 500; font-size: 12px;">github</a>
-          <button id="exitIntroTopBtn" type="button" class="btn" style="padding: 2px 8px; border-color: #ffffff;">[x] exit to workbench (Esc)</button>
+          <a href="https://github.com/joescanlin/entropylab" target="_blank" rel="noopener noreferrer" style="color: var(--blue); font-weight: 600; font-size: 12px;">GitHub</a>
+          <button id="exitIntroTopBtn" type="button" class="btn btn-primary-blue" style="padding: 4px 10px;">Open Workbench (Esc)</button>
         </div>
       </div>
 
@@ -1142,13 +1142,13 @@
             <div class="step-box">
               <strong>STEP 2 :: APPLY TIER 1 &amp; TIER 2</strong>
               <div style="margin-top: 4px; color: #222220;">
-                Click <code>[1. tier-1: drop-in]</code> to test zero-code canonical/relative shaping, then click <code>[2. tier-2: lz77 envelope]</code> to test columnar + delta shaping against your baseline <code>gzip</code> size.
+                Click <code>Tier 1 (0-Code)</code> to test zero-code canonical/relative shaping, then click <code>Tier 2 (Shaped)</code> or toggle individual passes to test columnar + delta shaping against your baseline <code>gzip</code> size.
               </div>
             </div>
             <div class="step-box">
               <strong>STEP 3 :: VERIFY &amp; REPRODUCE IN CLI</strong>
               <div style="margin-top: 4px; color: #222220;">
-                Click <code>[verify lossless]</code> to prove bit-exact recovery, then open <code>[4] port-fix-pack</code> to download a schema-tailored migration guide, zero-malloc C99 firmware shaper, and Python/JS cloud unpackers.
+                Click <code>Compile &amp; Verify</code> to prove SHA-256 bit-exact recovery, then inspect the color-linked C99/JS/Python codecs or click <code>Download Codec .zip</code> (or <code>Runbook</code>) to export your production bundle.
               </div>
             </div>
           </div>
@@ -1156,7 +1156,7 @@
 
         <!-- Footer Exit Action -->
         <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
-          <span style="font-size: 11.5px; color: var(--muted);">Press <strong>Esc</strong> or <strong>Enter</strong> to close this briefing; click <strong>[0] briefing</strong> in the top bar anytime to return.</span>
+          <span style="font-size: 11.5px; color: var(--muted);">Press <strong>Esc</strong> or <strong>Enter</strong> to close this briefing; click <strong>Briefing</strong> in the top bar anytime to return.</span>
           <button id="exitIntroBottomBtn" type="button" class="btn btn-active" style="padding: 6px 14px; font-weight: 700;">
             [ close briefing &amp; open workbench ]
           </button>
@@ -1169,7 +1169,7 @@
   <!-- MAIN WORKBENCH                                                       -->
   <!-- ==================================================================== -->
   <!-- APPROACH 18: COMPILER EXPLORER (GODBOLT) + PERFETTO LIGHT TOP TOOLBAR -->
-  <header class="gb-topbar">
+  <header id="gbTopbar" class="gb-topbar hidden">
     <div class="gb-topbar-inner">
       <div class="gb-brand">
         <span class="gb-brand-title">ENTROPYLAB</span>
@@ -1238,7 +1238,7 @@
     <button id="openFixPackInlineBtn" type="button"></button>
   </div>
 
-  <div id="workbenchWrap" class="wrap">
+  <div id="workbenchWrap" class="wrap hidden">
     <section id="viewXray">
       <!-- ================================================================
            PERFETTO-LIGHT DEFLATE BITSTREAM TIMELINE MINIMAP
@@ -5484,17 +5484,29 @@ EOF</pre>
 
     function dismissIntro(targetTab, fmtKey, clearForUser) {
       document.getElementById('introScreen').classList.add('hidden');
+      const tb = document.getElementById('gbTopbar');
+      if (tb) tb.classList.remove('hidden');
       document.getElementById('workbenchWrap').classList.remove('hidden');
       if (fmtKey && SAMPLES[fmtKey]) {
+        const extMap = { sensor: '50Hz_ADC_Burst.json', floorgrid: 'floor_grid_15x12.json', json: 'api_telemetry.json', svg: 'vector_path.svg', ndjson: 'http_events.jsonl', csv: 'market_ticks.csv', geojson: 'gps_trace.geojson', tiny: 'tiny_ack.json' };
+        state.uploadedFileName = extMap[fmtKey] || (fmtKey + '.json');
         loadSourcePayload(SAMPLES[fmtKey].raw, fmtKey, SAMPLES[fmtKey].brotli11);
       }
       if (targetTab) switchTab(targetTab);
       if (clearForUser) {
         document.getElementById('clearPasteBtn').click();
       }
+      if (state.lastAnalysis) renderLz77View(state.lastAnalysis);
+      refreshAllApproach18Views();
+      requestAnimationFrame(() => {
+        if (state.lastAnalysis) renderLz77View(state.lastAnalysis);
+        refreshAllApproach18Views();
+      });
     }
 
     function openIntroScreen() {
+      const tb = document.getElementById('gbTopbar');
+      if (tb) tb.classList.add('hidden');
       document.getElementById('workbenchWrap').classList.add('hidden');
       document.getElementById('introScreen').classList.remove('hidden');
       window.scrollTo(0, 0);
@@ -5523,7 +5535,10 @@ EOF</pre>
       const openedPermalink = restoreFromHash();
       if (openedPermalink) {
         document.getElementById('introScreen').classList.add('hidden');
+        const tb = document.getElementById('gbTopbar');
+        if (tb) tb.classList.remove('hidden');
         document.getElementById('workbenchWrap').classList.remove('hidden');
+        requestAnimationFrame(() => refreshAllApproach18Views());
       }
 
       // Sync exact live browser CompressionStream('gzip') byte counts across all 5 rows of the briefing table
