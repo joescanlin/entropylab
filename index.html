@@ -989,6 +989,225 @@
 
     .sr-keep { display: none !important; }
     .hidden { display: none !important; }
+
+    /* ---------- Guided Spotlight Tour (Scanalytics Tour Style) ---------- */
+    .gb-tour-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    [data-tour] {
+      scroll-margin-top: 68px;
+    }
+    body.el-touring #workbenchWrap {
+      padding-bottom: 42vh;
+    }
+    .btn-tour-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #f3f7f3;
+      color: #2f6248;
+      border-color: #b9d1c2;
+      font-weight: 700;
+    }
+    .btn-tour-trigger:hover {
+      background: #dce7df;
+      border-color: #2f6248;
+      color: #1f4632;
+    }
+    .el-tour-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      pointer-events: none;
+    }
+    .el-tour-block {
+      position: absolute;
+      pointer-events: auto;
+      background: transparent;
+    }
+    .el-tour-block.dim {
+      background: rgba(20, 19, 18, 0.52);
+    }
+    .el-tour-hole {
+      position: absolute;
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(20, 19, 18, 0.52), 0 0 0 2px rgba(255, 255, 255, 0.94);
+      pointer-events: none;
+      transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .el-tour-card {
+      position: absolute;
+      pointer-events: auto;
+      padding: 15px 17px 15px 18px;
+      border-radius: 14px;
+      background: #ffffff;
+      color: #141312;
+      border: 1px solid #e7e4dd;
+      box-shadow: 0 28px 80px -24px rgba(20, 19, 18, 0.34), 0 4px 16px rgba(20, 19, 18, 0.10);
+      transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: elTourFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+      font-family: var(--sans);
+    }
+    .el-tour-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(20, 19, 18, 0.44);
+      backdrop-filter: blur(2px);
+    }
+    .el-tour-modal {
+      width: min(540px, 100%);
+      padding: 28px 30px 24px;
+      border-radius: 18px;
+      background: #ffffff;
+      color: #141312;
+      border: 1px solid #e7e4dd;
+      box-shadow: 0 28px 80px -24px rgba(20, 19, 18, 0.34);
+      animation: elTourFadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+      font-family: var(--sans);
+    }
+    @keyframes elTourFadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: none; }
+    }
+    .el-tour-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .el-tour-badge {
+      display: inline-flex;
+      align-items: center;
+      height: 19px;
+      padding: 0 7px;
+      border-radius: 5px;
+      font-size: 9.5px;
+      font-weight: 750;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: #141312;
+      color: #fbf9f6;
+    }
+    .el-tour-eyebrow {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #2f6248;
+    }
+    .el-tour-meta {
+      font-size: 12px;
+      color: #68635c;
+      font-variant-numeric: tabular-nums;
+    }
+    .el-tour-h2 {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: -0.022em;
+      line-height: 1.2;
+      color: #141312;
+      margin: 14px 0 0;
+    }
+    .el-tour-h3 {
+      font-size: 17.5px;
+      font-weight: 700;
+      letter-spacing: -0.018em;
+      line-height: 1.25;
+      color: #141312;
+      margin: 5px 0 0;
+    }
+    .el-tour-p {
+      margin: 8px 0 0;
+      font-size: 13.8px;
+      line-height: 1.56;
+      color: #484642;
+    }
+    .el-tour-list {
+      list-style: none;
+      padding: 0;
+      margin: 14px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: #292624;
+    }
+    .el-tour-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .el-tour-dot {
+      height: 6px;
+      width: 6px;
+      border-radius: 99px;
+      background: #e8e5de;
+      transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
+    }
+    .el-tour-dot.done {
+      background: #2f6248;
+    }
+    .el-tour-dot.active {
+      width: 15px;
+      background: #2f6248;
+    }
+    .el-tour-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 650;
+      font-family: var(--sans);
+      cursor: pointer;
+      border: 1px solid #dedbd2;
+      background: #ffffff;
+      color: #292624;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+      white-space: nowrap;
+    }
+    .el-tour-btn:hover {
+      background: #fbf9f6;
+      border-color: #cdc8be;
+    }
+    .el-tour-btn.primary {
+      background: #2f6248;
+      border-color: #2f6248;
+      color: #ffffff;
+    }
+    .el-tour-btn.primary:hover {
+      background: #264f3a;
+      border-color: #264f3a;
+    }
+    .el-tour-btn.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: #484642;
+    }
+    .el-tour-btn.ghost:hover {
+      background: #efede7;
+    }
+    .el-tour-btn.lg {
+      height: 40px;
+      padding: 0 17px;
+      border-radius: 10px;
+      font-size: 13.8px;
+    }
+    .el-tour-btn.icon-only {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+    }
+
   </style>
 </head>
 <body>
@@ -1055,7 +1274,7 @@
   <!-- ==================================================================== -->
   <!-- FIRST-LOAD EXITABLE BRIEFING SCREEN                                  -->
   <!-- ==================================================================== -->
-  <div id="introScreen" class="intro-sheet">
+  <div id="introScreen" class="intro-sheet hidden">
     <div class="intro-card">
       <div class="intro-topbar">
         <span>EntropyLab :: Compressor-Aware Shaping for Sensor &amp; Wire Formats</span>
@@ -1323,7 +1542,7 @@
   <!-- MAIN WORKBENCH                                                       -->
   <!-- ==================================================================== -->
   <!-- APPROACH 18: COMPILER EXPLORER (GODBOLT) + PERFETTO LIGHT TOP TOOLBAR -->
-  <header id="gbTopbar" class="gb-topbar hidden">
+  <header id="gbTopbar" class="gb-topbar">
     <div class="gb-topbar-inner">
       <div class="gb-brand">
         <span class="gb-brand-title">ENTROPYLAB</span>
@@ -1331,44 +1550,53 @@
       </div>
 
       <div class="gb-toolbar-controls">
-        <select id="presetSelectDropdown" class="cli-select" aria-label="Sample Payload Preset">
-          <option value="sensor">50Hz_ADC_Burst.json (8,851 B)</option>
-          <option value="floorgrid">floor_grid_15x12.json (2D Spatial)</option>
-          <option value="json">api_telemetry.json (9,832 B)</option>
-          <option value="svg">vector_path.svg (2,267 B)</option>
-          <option value="ndjson">http_events.jsonl (9,349 B)</option>
-          <option value="csv">market_ticks.csv (3,877 B)</option>
-          <option value="geojson">gps_trace.geojson (2,897 B)</option>
-          <option value="tiny">tiny_ack.json (37 B)</option>
-        </select>
-
-        <label id="btnUploadDropTop" for="fileSnippetInput" class="btn" style="cursor:pointer;" title="Click to browse or drag and drop files directly here">Upload Payload / Drop File</label>
-        <input id="fileSnippetInput" type="file" multiple accept=".json,.jsonl,.ndjson,.csv,.geojson,.svg,.txt,.log,.xlsx,.zip" class="hidden" />
-
-        <div class="seg-group" role="group" aria-label="Shaping Tier">
-          <button id="tier0Btn" type="button" class="btn" title="Unshaped Raw Arrival Stream">Raw</button>
-          <button id="tier1Btn" type="button" class="btn" title="Tier 1: Drop-In Valid Format (0 Client Code)">Tier 1 (0-Code)</button>
-          <button id="tier2Btn" type="button" class="btn btn-active" title="Tier 2: Reversible Columnar + Delta Envelope">Tier 2 (Shaped)</button>
-        </div>
-
-        <span id="lzWindowControls" style="display:inline-flex; align-items:center; gap:4px;">
-          <select id="lzWindowSelect" class="cli-select" title="DEFLATE LZ77 Sliding Window">
-            <option value="64">Window: 64 B</option>
-            <option value="256">Window: 256 B</option>
-            <option value="1024">Window: 1 KB</option>
-            <option value="4096">Window: 4 KB</option>
-            <option value="32768" selected>Window: 32 KB</option>
+        <span class="gb-tour-group" data-tour="upload-controls">
+          <select id="presetSelectDropdown" class="cli-select" aria-label="Sample Payload Preset">
+            <option value="sensor">50Hz_ADC_Burst.json (8,851 B)</option>
+            <option value="floorgrid">floor_grid_15x12.json (2D Spatial)</option>
+            <option value="json">api_telemetry.json (9,832 B)</option>
+            <option value="svg">vector_path.svg (2,267 B)</option>
+            <option value="ndjson">http_events.jsonl (9,349 B)</option>
+            <option value="csv">market_ticks.csv (3,877 B)</option>
+            <option value="geojson">gps_trace.geojson (2,897 B)</option>
+            <option value="tiny">tiny_ack.json (37 B)</option>
           </select>
+
+          <label id="btnUploadDropTop" for="fileSnippetInput" class="btn" style="cursor:pointer;" title="Click to browse or drag and drop files directly here">Upload Payload / Drop File</label>
+          <input id="fileSnippetInput" type="file" multiple accept=".json,.jsonl,.ndjson,.csv,.geojson,.svg,.txt,.log,.xlsx,.zip" class="hidden" />
         </span>
 
-        <button id="verifyRoundtripBtn" type="button" class="btn btn-primary-blue">Compile &amp; Verify</button>
+        <span class="gb-tour-group" data-tour="tier-controls">
+          <div class="seg-group" role="group" aria-label="Shaping Tier">
+            <button id="tier0Btn" type="button" class="btn" title="Unshaped Raw Arrival Stream">Raw</button>
+            <button id="tier1Btn" type="button" class="btn" title="Tier 1: Drop-In Valid Format (0 Client Code)">Tier 1 (0-Code)</button>
+            <button id="tier2Btn" type="button" class="btn btn-active" title="Tier 2: Reversible Columnar + Delta Envelope">Tier 2 (Shaped)</button>
+          </div>
+
+          <span id="lzWindowControls" style="display:inline-flex; align-items:center; gap:4px;">
+            <select id="lzWindowSelect" class="cli-select" title="DEFLATE LZ77 Sliding Window">
+              <option value="64">Window: 64 B</option>
+              <option value="256">Window: 256 B</option>
+              <option value="1024">Window: 1 KB</option>
+              <option value="4096">Window: 4 KB</option>
+              <option value="32768" selected>Window: 32 KB</option>
+            </select>
+          </span>
+
+          <button id="verifyRoundtripBtn" type="button" class="btn btn-primary-blue">Compile &amp; Verify</button>
+        </span>
+
         <button id="shareLinkBtn" type="button" class="btn">Share</button>
 
-        <div class="seg-group" role="navigation" aria-label="Views">
+        <div class="seg-group" role="navigation" aria-label="Views" data-tour="views-nav">
           <button id="tabBtnXray" type="button" data-tab="xray" class="tab-nav-btn btn btn-active">Explorer</button>
           <button id="tabBtnCrossover" type="button" data-tab="crossover" class="tab-nav-btn btn">Crossover</button>
           <button id="tabBtnCli" type="button" data-tab="cli" class="tab-nav-btn btn">CLI</button>
           <button id="tabBtnFix" type="button" data-tab="fix" class="tab-nav-btn btn">Runbook</button>
+          <button id="openTourBtn" type="button" class="btn btn-tour-trigger" title="Start guided spotlight walkthrough">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+            Tour
+          </button>
           <button id="reopenIntroBtn" type="button" class="btn">Briefing</button>
           <button id="openAboutBtn" type="button" class="btn">14L</button>
         </div>
@@ -1392,13 +1620,13 @@
     <button id="openFixPackInlineBtn" type="button"></button>
   </div>
 
-  <div id="workbenchWrap" class="wrap hidden">
+  <div id="workbenchWrap" class="wrap">
     <section id="viewXray">
       <!-- ================================================================
            PERFETTO-LIGHT DEFLATE BITSTREAM TIMELINE MINIMAP
            ================================================================ -->
       <!-- ANIMATED UPLOAD DIAGNOSTIC, PLAIN-ENGLISH MEANING & 3-STEP PRODUCTION DEPLOY GUIDE -->
-      <div id="uploadVerdictPanel" class="upload-verdict-panel hidden">
+      <div id="uploadVerdictPanel" class="upload-verdict-panel hidden" data-tour="upload-results">
         <div class="uv-top-row">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span class="tag-pos" id="uvStatusPill">UPLOAD ANALYZED</span>
@@ -1466,7 +1694,7 @@
         </div>
       </div>
 
-      <div class="minimap-panel" id="shaperControlBox">
+      <div class="minimap-panel" id="shaperControlBox" data-tour="minimap">
         <div class="minimap-head">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span class="pane-title">DEFLATE BITSTREAM TIMELINE MINIMAP</span>
@@ -1540,7 +1768,7 @@
         <!-- ==============================================================
              COLUMN 1: SOURCE & SCHEMA DISSECTOR (REGEX101 + LIVE PASSES)
              ============================================================== -->
-        <div class="gb-col-panel" id="gbLeftPane">
+        <div class="gb-col-panel" id="gbLeftPane" data-tour="left-dissector">
           <div>
             <div class="gb-col-head">
               <span class="pane-title" id="stdinTitle">SOURCE &amp; SCHEMA DISSECTOR</span>
@@ -1604,7 +1832,7 @@
         <!-- ==============================================================
              COLUMN 2: MULTI-LENS VISUALIZER (3 SIMULTANEOUS INTERACTIVE PLOTS)
              ============================================================== -->
-        <div class="gb-col-panel">
+        <div class="gb-col-panel" id="gbCenterPane" data-tour="center-visualizer">
           <div class="gb-col-head">
             <span class="pane-title">MULTI-LENS VISUALIZER</span>
             <div class="seg-group">
@@ -1676,7 +1904,7 @@
         <!-- ==============================================================
              COLUMN 3: GODBOLT PASTEL-LINKED GENERATED PRODUCTION CODEC
              ============================================================== -->
-        <div class="gb-col-panel" id="gbRightPane">
+        <div class="gb-col-panel" id="gbRightPane" data-tour="right-codec">
           <div>
             <div class="gb-col-head">
               <span class="pane-title">GENERATED PRODUCTION CODEC</span>
@@ -1950,6 +2178,12 @@ EOF</pre>
       </div>
     </section>
   </div>
+
+
+  <!-- ==================================================================== -->
+  <!-- GUIDED SPOTLIGHT TOUR OVERLAY (WELCOME -> SPOTLIGHT STEPS -> FINISH) -->
+  <!-- ==================================================================== -->
+  <div id="elTourRoot" class="hidden" aria-live="polite"></div>
 
   <script>
     // =========================================================================
@@ -6362,6 +6596,7 @@ EOF</pre>
         const files = Array.from(fileList || []).filter(Boolean);
         const batchBanner = document.getElementById('multiFileBatchBanner');
         if (files.length === 0) return;
+        if (window.__closeEntropyTour) window.__closeEntropyTour();
         if (files.length === 1) {
           batchBanner.classList.add('hidden');
           handleUserFile(files[0]);
@@ -6909,6 +7144,450 @@ EOF</pre>
 
       refreshAllApproach18Views();
       switchTab(state.activeTab);
+
+      // ====================================================================
+      // GUIDED SPOTLIGHT TOUR ENGINE (SCANALYTICS SPOTLIGHT STYLE)
+      // ====================================================================
+      const EL_TOUR_SEEN_KEY = 'el.tourSeen.v1';
+      const hasSeenTour = () => {
+        try { return localStorage.getItem(EL_TOUR_SEEN_KEY) === '1'; } catch (e) { return false; }
+      };
+      const markTourSeen = () => {
+        try { localStorage.setItem(EL_TOUR_SEEN_KEY, '1'); } catch (e) {}
+      };
+
+      const EL_TOUR_STEPS = [
+        {
+          id: 'upload-controls',
+          target: 'upload-controls',
+          section: 'Toolbar · Your Files & Presets',
+          title: 'Pick a preset or drop your own file',
+          body: 'Start with a built-in sensor recording (including the 15x12 floor grid) or click <b>Upload Payload / Drop File</b> to drag any <code>.json</code>, <code>.jsonl</code>, <code>.csv</code>, <code>.geojson</code>, <code>.svg</code>, or <code>.zip</code> batch onto the page. Everything runs locally in your browser.'
+        },
+        {
+          id: 'upload-results',
+          target: 'upload-results',
+          section: 'Diagnostic Banner · Plain-English Results',
+          title: 'Read your results in three cards',
+          body: 'Whenever you drop a file (or click <b>Results &amp; Deploy Guide</b>), this banner measures real browser Gzip across three tiers: Card 01 compares compressed sizes, Card 02 explains why your data shrank in plain words, and Card 03 lists the 3-step rollout.'
+        },
+        {
+          id: 'tier-controls',
+          target: 'tier-controls',
+          section: 'Toolbar · Shaping Tiers & Round-Trip Check',
+          title: 'Compare Raw, Tier 1 (0-code), and Tier 2',
+          body: 'Toggle between <b>Raw</b> (your file untouched), <b>Tier 1</b> (drop-in formatting that needs zero reader changes), and <b>Tier 2</b> (columnar or XOR deltas for maximum compression). Click <b>Compile &amp; Verify</b> anytime to confirm a byte-for-byte SHA-256 restore.'
+        },
+        {
+          id: 'minimap',
+          target: 'minimap',
+          section: 'Bitstream Timeline · Packet Anatomy',
+          title: 'See where every compressed byte goes',
+          body: 'This bar splits the live Gzip output into its four parts: the 10-byte header, Huffman dictionary, LZ77 match stream, and 8-byte CRC32 footer. Hover any colored segment to trace it across the source and generated code below.'
+        },
+        {
+          id: 'left-dissector',
+          target: 'left-dissector',
+          section: 'Left Column · Source & Pass Checkboxes',
+          title: 'Toggle individual shaping passes live',
+          body: 'Check or uncheck the <b>PASSES</b> boxes (grouping, columnar layout, or step deltas) to measure how much each step saves on its own. You can also drop files here or switch to <b>Edit Raw</b> to paste custom data.'
+        },
+        {
+          id: 'center-visualizer',
+          target: 'center-visualizer',
+          section: 'Center Column · Visual Proof',
+          title: 'Why Gzip packs the shaped stream tighter',
+          body: 'Three live plots reveal what changed under the hood: LZ77 lookback arcs, the Huffman bit-length histogram alongside the 2D floor or signal matrix, and the small-packet crossover curve (or click <b>7-Codec Table</b> to compare against Brotli-11).'
+        },
+        {
+          id: 'right-codec',
+          target: 'right-codec',
+          section: 'Right Column · Ready-to-Ship Code',
+          title: 'Copy or download the matching codec',
+          body: 'EntropyLab generates the exact zero-malloc C99 header, 14-line JavaScript module, and Python streaming codec tailored to your active schema. Copy any tab directly or click <b>Download Codec .zip</b> for the complete package.'
+        },
+        {
+          id: 'views-nav',
+          target: 'views-nav',
+          section: 'Top Navigation · Runbook & Briefing',
+          title: 'Go deeper or replay this tour anytime',
+          body: 'Open <b>Crossover</b> for small-packet header tax curves, <b>CLI</b> for a terminal benchmark script, <b>Runbook</b> for rollout checks, or <b>Briefing</b> for the full background write-up. Click <b>Tour</b> anytime to walk through again.'
+        }
+      ];
+
+      const tourState = {
+        phase: 'off', // 'off' | 'welcome' | 'steps' | 'finish'
+        index: 0,
+        rafId: 0,
+        scrolledStep: -1,
+        openedVerdictForDemo: false,
+        lastBoxKey: ''
+      };
+
+      const tourRoot = document.getElementById('elTourRoot');
+
+      const arrowRightSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+      const arrowLeftSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>';
+      const closeXSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      const compassSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>';
+      const hexMarkSvg = '<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2f6248"/><path d="M16 6.5L24.2 11.25V20.75L16 25.5L7.8 20.75V11.25L16 6.5Z" stroke="#ffffff" stroke-width="1.9" fill="rgba(255,255,255,0.12)"/><circle cx="16" cy="16" r="2.6" fill="#c5df9f"/></svg>';
+
+      function stopTourTracker() {
+        if (tourState.rafId) {
+          cancelAnimationFrame(tourState.rafId);
+          tourState.rafId = 0;
+        }
+        document.body.classList.remove('el-touring');
+      }
+
+      function tidyDemoVerdictIfNeeded(keepOpen) {
+        if (tourState.openedVerdictForDemo && !keepOpen) {
+          const panel = document.getElementById('uploadVerdictPanel');
+          if (panel) panel.classList.add('hidden');
+          const btnT = document.getElementById('btnToggleUploadVerdict');
+          if (btnT) btnT.classList.remove('btn-active');
+          tourState.openedVerdictForDemo = false;
+        }
+      }
+
+      function closeTour() {
+        stopTourTracker();
+        tidyDemoVerdictIfNeeded(false);
+        markTourSeen();
+        tourState.phase = 'off';
+        tourRoot.classList.add('hidden');
+        tourRoot.innerHTML = '';
+      }
+
+      window.__closeEntropyTour = closeTour;
+
+      function openTourWelcome() {
+        // Ensure workbench is visible (if opened from anywhere)
+        if (!document.getElementById('introScreen').classList.contains('hidden')) {
+          dismissIntro('xray');
+        }
+        if (state.activeTab !== 'xray') {
+          switchTab('xray');
+        }
+        stopTourTracker();
+        tourState.phase = 'welcome';
+        tourState.index = 0;
+        tourRoot.classList.remove('hidden');
+        tourRoot.innerHTML =
+          '<div class="el-tour-backdrop" role="dialog" aria-modal="true" aria-labelledby="elTourWelcomeTitle">' +
+            '<div class="el-tour-modal">' +
+              '<div class="el-tour-row" style="gap:10px;">' +
+                hexMarkSvg +
+                '<span class="el-tour-badge">Walkthrough</span>' +
+                '<span class="el-tour-meta">100% browser-local · zero data leaves your device</span>' +
+              '</div>' +
+              '<h2 class="el-tour-h2" id="elTourWelcomeTitle">Welcome to EntropyLab</h2>' +
+              '<p class="el-tour-p">Reorganizing sensor recordings and wire payloads before standard 1996 Gzip packs files 3x to 5x smaller while unpacking to a byte-identical copy. Drop your own file to measure the exact savings and export the matching encoder and unpacker.</p>' +
+              '<ul class="el-tour-list">' +
+                '<li>&middot; Drop any sensor recording, JSON, NDJSON, CSV, GeoJSON, SVG, or .zip batch</li>' +
+                '<li>&middot; Read plain-English compression results and a 3-step rollout plan</li>' +
+                '<li>&middot; Inspect live Gzip bit costs and toggle individual shaping passes</li>' +
+                '<li>&middot; Copy or download ready-to-ship C99, JavaScript, and Python codecs</li>' +
+              '</ul>' +
+              '<div class="el-tour-row" style="margin-top:22px; flex-wrap:wrap;">' +
+                '<button type="button" class="el-tour-btn primary lg" id="elTourStartStepsBtn">Show me around ' + arrowRightSvg + '</button>' +
+                '<button type="button" class="el-tour-btn ghost lg" id="elTourDismissWelcomeBtn">Explore on my own</button>' +
+              '</div>' +
+              '<p class="el-tour-meta" style="margin-top:14px; font-size:11.5px;">' + EL_TOUR_STEPS.length + ' short steps. Use Left / Right arrow keys or press Esc anytime.</p>' +
+            '</div>' +
+          '</div>';
+
+        const startBtn = document.getElementById('elTourStartStepsBtn');
+        const skipBtn = document.getElementById('elTourDismissWelcomeBtn');
+        if (startBtn) {
+          startBtn.addEventListener('click', () => startTourStep(0));
+          requestAnimationFrame(() => startBtn.focus());
+        }
+        if (skipBtn) skipBtn.addEventListener('click', closeTour);
+      }
+
+      function openTourFinish() {
+        stopTourTracker();
+        tidyDemoVerdictIfNeeded(false);
+        markTourSeen();
+        tourState.phase = 'finish';
+        tourRoot.classList.remove('hidden');
+        tourRoot.innerHTML =
+          '<div class="el-tour-backdrop" role="dialog" aria-modal="true" aria-labelledby="elTourFinishTitle">' +
+            '<div class="el-tour-modal">' +
+              '<div class="el-tour-row" style="color:#2f6248;">' +
+                compassSvg +
+                '<span class="el-tour-eyebrow">Tour complete</span>' +
+              '</div>' +
+              '<h2 class="el-tour-h2" id="elTourFinishTitle" style="margin-top:10px;">Ready to test your own files</h2>' +
+              '<p class="el-tour-p">Drag and drop a file anywhere onto the workbench (or click <b>Upload Payload / Drop File</b>) to run the live Gzip diagnostic and generate your production codec. You can replay this guide anytime with <b>Tour</b> in the top bar, or open <b>Briefing</b> for the background write-up.</p>' +
+              '<div class="el-tour-row" style="margin-top:22px; flex-wrap:wrap;">' +
+                '<button type="button" class="el-tour-btn primary lg" id="elTourUploadNowBtn">Upload a file now ' + arrowRightSvg + '</button>' +
+                '<button type="button" class="el-tour-btn ghost lg" id="elTourStayBtn">Explore the workbench</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+
+        const upBtn = document.getElementById('elTourUploadNowBtn');
+        const stayBtn = document.getElementById('elTourStayBtn');
+        if (upBtn) {
+          upBtn.addEventListener('click', () => {
+            closeTour();
+            const fInp = document.getElementById('fileSnippetInput');
+            if (fInp) fInp.click();
+          });
+          requestAnimationFrame(() => upBtn.focus());
+        }
+        if (stayBtn) stayBtn.addEventListener('click', closeTour);
+      }
+
+      function prepareWorkbenchForStep(stepIdx) {
+        if (!document.getElementById('introScreen').classList.contains('hidden')) {
+          dismissIntro('xray');
+        }
+        if (state.activeTab !== 'xray') {
+          switchTab('xray');
+        }
+        const step = EL_TOUR_STEPS[stepIdx];
+        if (!step) return;
+        if (step.id === 'upload-results') {
+          const panel = document.getElementById('uploadVerdictPanel');
+          if (panel && panel.classList.contains('hidden')) {
+            tourState.openedVerdictForDemo = true;
+            triggerAnimatedUploadPipeline(true);
+          }
+        } else {
+          tidyDemoVerdictIfNeeded(false);
+        }
+      }
+
+      function startTourStep(idx) {
+        const clamped = Math.max(0, Math.min(EL_TOUR_STEPS.length - 1, idx));
+        tourState.phase = 'steps';
+        tourState.index = clamped;
+        tourState.scrolledStep = -1;
+        tourState.lastBoxKey = '';
+        prepareWorkbenchForStep(clamped);
+        renderSpotlightStepShell();
+        startSpotlightRafLoop();
+      }
+
+      function renderSpotlightStepShell() {
+        const idx = tourState.index;
+        const total = EL_TOUR_STEPS.length;
+        const step = EL_TOUR_STEPS[idx];
+        document.body.classList.add('el-touring');
+        tourRoot.classList.remove('hidden');
+
+        let dotsHtml = '';
+        for (let k = 0; k < total; k++) {
+          const cls = k === idx ? 'el-tour-dot active' : (k < idx ? 'el-tour-dot done' : 'el-tour-dot');
+          dotsHtml += '<span class="' + cls + '"></span>';
+        }
+
+        // Rebuild shell only if not mounted yet so .el-tour-hole and .el-tour-card transition smoothly!
+        if (!document.getElementById('elTourLayer')) {
+          tourRoot.innerHTML =
+            '<div class="el-tour-layer" id="elTourLayer">' +
+              '<div class="el-tour-block" id="elTourBlkTop"></div>' +
+              '<div class="el-tour-block" id="elTourBlkBot"></div>' +
+              '<div class="el-tour-block" id="elTourBlkLeft"></div>' +
+              '<div class="el-tour-block" id="elTourBlkRight"></div>' +
+              '<div class="el-tour-hole" id="elTourHole"></div>' +
+              '<div class="el-tour-card" id="elTourCard" role="dialog" aria-live="polite"></div>' +
+            '</div>';
+        }
+
+        const card = document.getElementById('elTourCard');
+        if (!card) return;
+        card.innerHTML =
+          '<div class="el-tour-row">' +
+            '<span class="el-tour-eyebrow">' + step.section + '</span>' +
+            '<button type="button" class="el-tour-btn ghost icon-only" id="elTourCloseStepBtn" aria-label="Close tour" style="margin-left:auto; margin-right:-6px; margin-top:-4px;">' + closeXSvg + '</button>' +
+          '</div>' +
+          '<h3 class="el-tour-h3">' + step.title + '</h3>' +
+          '<p class="el-tour-p" style="margin-top:6px; font-size:13.3px;">' + step.body + '</p>' +
+          '<div class="el-tour-row" style="margin-top:15px;">' +
+            '<div class="el-tour-dots">' + dotsHtml + '</div>' +
+            '<span class="el-tour-meta" style="font-size:11.5px;">' + (idx + 1) + ' / ' + total + '</span>' +
+            '<div class="el-tour-row" style="margin-left:auto; gap:6px;">' +
+              (idx > 0 ? '<button type="button" class="el-tour-btn icon-only" id="elTourPrevBtn" aria-label="Previous step">' + arrowLeftSvg + '</button>' : '') +
+              '<button type="button" class="el-tour-btn primary" id="elTourNextBtn">' + (idx === total - 1 ? 'Finish' : 'Next') + ' ' + arrowRightSvg + '</button>' +
+            '</div>' +
+          '</div>';
+
+        const closeBtn = document.getElementById('elTourCloseStepBtn');
+        const prevBtn = document.getElementById('elTourPrevBtn');
+        const nextBtn = document.getElementById('elTourNextBtn');
+        if (closeBtn) closeBtn.addEventListener('click', closeTour);
+        if (prevBtn) prevBtn.addEventListener('click', () => startTourStep(idx - 1));
+        if (nextBtn) {
+          nextBtn.addEventListener('click', () => {
+            if (idx < total - 1) startTourStep(idx + 1);
+            else openTourFinish();
+          });
+          requestAnimationFrame(() => nextBtn.focus({ preventScroll: true }));
+        }
+      }
+
+      function startSpotlightRafLoop() {
+        if (tourState.rafId) cancelAnimationFrame(tourState.rafId);
+        const PAD = 7;
+        const CARD_W = 348;
+        const GAP = 16;
+        const NARROW = 760;
+
+        const tick = () => {
+          if (tourState.phase !== 'steps') return;
+          const step = EL_TOUR_STEPS[tourState.index];
+          const el = step ? document.querySelector('[data-tour="' + step.target + '"]') : null;
+          const holeEl = document.getElementById('elTourHole');
+          const cardEl = document.getElementById('elTourCard');
+          const bTop = document.getElementById('elTourBlkTop');
+          const bBot = document.getElementById('elTourBlkBot');
+          const bLeft = document.getElementById('elTourBlkLeft');
+          const bRight = document.getElementById('elTourBlkRight');
+          if (!holeEl || !cardEl || !bTop || !bBot || !bLeft || !bRight) return;
+
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const narrow = vw < NARROW;
+          const cardH = cardEl.offsetHeight || 215;
+
+          if (el) {
+            const r = el.getBoundingClientRect();
+            const topbarEl = document.getElementById('gbTopbar');
+            const inTopbar = topbarEl && topbarEl.contains(el);
+
+            if (tourState.scrolledStep !== tourState.index && r.height > 0 && r.width > 0) {
+              tourState.scrolledStep = tourState.index;
+              if (inTopbar) {
+                if (window.scrollY > 8) window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                const tall = r.height > vh - 160;
+                el.scrollIntoView({ block: (tall || narrow) ? 'start' : 'center', behavior: 'smooth' });
+              }
+            }
+
+            let minTop = 4;
+            if (!inTopbar && topbarEl && getComputedStyle(topbarEl).position === 'sticky') {
+              const tbRect = topbarEl.getBoundingClientRect();
+              minTop = Math.max(4, tbRect.bottom + 4);
+            }
+
+            const rawY = Math.max(r.top, minTop);
+            const rawBottom = Math.min(r.bottom, vh - 6);
+            const boxX = Math.max(4, r.left);
+            const boxW = Math.max(24, Math.min(r.width, vw - boxX - 4));
+            const boxH = Math.max(20, rawBottom - rawY);
+
+            const hole = {
+              x: Math.max(2, boxX - PAD),
+              y: Math.max(2, rawY - PAD),
+              w: Math.min(vw - 4, boxW + PAD * 2),
+              h: boxH + PAD * 2
+            };
+            if (narrow) {
+              hole.h = Math.max(24, Math.min(hole.h, vh - cardH - 22 - hole.y));
+            }
+
+            let posLeft = vw - CARD_W - 20;
+            let posTop = vh - cardH - 20;
+            if (narrow) {
+              posLeft = 12;
+              posTop = Math.max(12, vh - cardH - 12);
+            } else {
+              const minCardTop = inTopbar ? (hole.y + hole.h + GAP) : Math.max(minTop + 4, 56);
+              const fitsV = (t) => t >= 12 && t + cardH <= vh - 12;
+              const midTop = Math.min(Math.max(hole.y + hole.h / 2 - cardH / 2, minCardTop), vh - cardH - 12);
+              const midLeft = Math.min(Math.max(hole.x + hole.w / 2 - CARD_W / 2, 12), vw - CARD_W - 12);
+
+              if (inTopbar && fitsV(hole.y + hole.h + GAP)) {
+                posLeft = midLeft;
+                posTop = hole.y + hole.h + GAP;
+              } else if (hole.x + hole.w + GAP + CARD_W <= vw - 12) {
+                posLeft = hole.x + hole.w + GAP;
+                posTop = midTop;
+              } else if (hole.x - GAP - CARD_W >= 12) {
+                posLeft = hole.x - GAP - CARD_W;
+                posTop = midTop;
+              } else if (fitsV(hole.y + hole.h + GAP)) {
+                posLeft = midLeft;
+                posTop = hole.y + hole.h + GAP;
+              } else if (fitsV(hole.y - GAP - cardH)) {
+                posLeft = midLeft;
+                posTop = hole.y - GAP - cardH;
+              }
+            }
+
+            const key = [
+              Math.round(hole.x), Math.round(hole.y), Math.round(hole.w), Math.round(hole.h),
+              Math.round(posLeft), Math.round(posTop), narrow ? (vw - 24) : CARD_W
+            ].join(',');
+
+            if (key !== tourState.lastBoxKey) {
+              tourState.lastBoxKey = key;
+              bTop.className = 'el-tour-block';
+              bTop.style.cssText = 'left:0;top:0;width:100%;height:' + Math.max(0, hole.y) + 'px;';
+              bBot.className = 'el-tour-block';
+              bBot.style.cssText = 'left:0;top:' + (hole.y + hole.h) + 'px;width:100%;bottom:0;';
+              bLeft.className = 'el-tour-block';
+              bLeft.style.cssText = 'left:0;top:' + hole.y + 'px;width:' + Math.max(0, hole.x) + 'px;height:' + hole.h + 'px;';
+              bRight.className = 'el-tour-block';
+              bRight.style.cssText = 'left:' + (hole.x + hole.w) + 'px;top:' + hole.y + 'px;right:0;height:' + hole.h + 'px;';
+
+              holeEl.style.display = 'block';
+              holeEl.style.left = hole.x + 'px';
+              holeEl.style.top = hole.y + 'px';
+              holeEl.style.width = hole.w + 'px';
+              holeEl.style.height = hole.h + 'px';
+
+              cardEl.style.width = (narrow ? (vw - 24) : CARD_W) + 'px';
+              cardEl.style.left = posLeft + 'px';
+              cardEl.style.top = posTop + 'px';
+            }
+          }
+
+          tourState.rafId = requestAnimationFrame(tick);
+        };
+
+        tourState.rafId = requestAnimationFrame(tick);
+      }
+
+      document.getElementById('openTourBtn').addEventListener('click', () => {
+        openTourWelcome();
+      });
+
+      document.getElementById('reopenIntroBtn').addEventListener('click', () => {
+        if (tourState.phase !== 'off') closeTour();
+      });
+
+      window.addEventListener('keydown', (ev) => {
+        if (tourState.phase === 'off') return;
+        const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : '';
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeTour();
+          return;
+        }
+        if (tourState.phase === 'steps' && tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+          if (ev.key === 'ArrowRight') {
+            ev.preventDefault();
+            if (tourState.index < EL_TOUR_STEPS.length - 1) startTourStep(tourState.index + 1);
+            else openTourFinish();
+          } else if (ev.key === 'ArrowLeft') {
+            ev.preventDefault();
+            if (tourState.index > 0) startTourStep(tourState.index - 1);
+          }
+        }
+      }, true);
+
+      // Auto-open spotlight tour on first visit (or when ?tour=1 is passed), unless opening a shared permalink
+      const forceTourParam = new URLSearchParams(window.location.search).get('tour') === '1';
+      if (forceTourParam || (!openedPermalink && !hasSeenTour())) {
+        requestAnimationFrame(() => openTourWelcome());
+      }
     });
   </script>
 </body>
