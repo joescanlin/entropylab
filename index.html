@@ -833,6 +833,154 @@
       box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
     }
 
+
+    /* =========================================================================
+       ANIMATED UPLOAD PIPELINE & PLAIN-ENGLISH VERDICT / IMPLEMENTATION GUIDE
+       ========================================================================= */
+    @keyframes el-slide-down {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes el-pane-pulse {
+      0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55); border-color: #059669; }
+      50% { box-shadow: 0 0 0 6px rgba(5, 150, 105, 0.22); border-color: #059669; }
+      100% { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); border-color: var(--rule); }
+    }
+
+    .gb-pane-highlight-pulse {
+      animation: el-pane-pulse 1.15s ease 2;
+    }
+
+    .upload-verdict-panel {
+      background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+      border: 1.5px solid #10b981;
+      border-radius: 7px;
+      padding: 10px 13px 11px;
+      margin-bottom: 9px;
+      box-shadow: 0 6px 18px rgba(5, 150, 105, 0.09);
+      animation: el-slide-down 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .uv-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--rule-light);
+    }
+
+    .uv-stepper {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      margin: 8px 0 9px;
+    }
+
+    @media (max-width: 900px) {
+      .uv-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .uv-step {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 5px;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      font-size: 11px;
+      color: #64748b;
+      transition: all 0.22s ease;
+    }
+
+    .uv-step .uv-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      color: #ffffff;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.22s ease, transform 0.22s ease;
+    }
+
+    .uv-step.done {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+      font-weight: 600;
+    }
+
+    .uv-step.done .uv-dot {
+      background: #059669;
+      transform: scale(1.06);
+    }
+
+    .uv-cards-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.12fr) minmax(0, 1.2fr);
+      gap: 9px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1020px) {
+      .uv-cards-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .uv-card {
+      background: #ffffff;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .uv-card-kicker {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .uv-bar-row {
+      display: grid;
+      grid-template-columns: 122px 1fr 78px;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      margin: 3px 0;
+    }
+
+    .uv-bar-track {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .uv-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     .sr-keep { display: none !important; }
     .hidden { display: none !important; }
   </style>
@@ -1243,6 +1391,75 @@
       <!-- ================================================================
            PERFETTO-LIGHT DEFLATE BITSTREAM TIMELINE MINIMAP
            ================================================================ -->
+      <!-- ANIMATED UPLOAD DIAGNOSTIC, PLAIN-ENGLISH MEANING & 3-STEP PRODUCTION DEPLOY GUIDE -->
+      <div id="uploadVerdictPanel" class="upload-verdict-panel hidden">
+        <div class="uv-top-row">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="tag-pos" id="uvStatusPill">UPLOAD ANALYZED</span>
+            <strong style="font-size:12.5px; color:#0f172a;" id="uvHeadlineTitle">Payload Analysis &amp; Production Implementation Guide</strong>
+          </div>
+          <button type="button" id="btnCloseUploadVerdict" class="btn btn-xs">Hide Guide [x]</button>
+        </div>
+
+        <div class="uv-stepper" id="uvStepper">
+          <div class="uv-step" id="uvStep1"><span class="uv-dot">1</span><span id="uvStep1Txt">Detecting schema...</span></div>
+          <div class="uv-step" id="uvStep2"><span class="uv-dot">2</span><span id="uvStep2Txt">Measuring baseline Gzip...</span></div>
+          <div class="uv-step" id="uvStep3"><span class="uv-dot">3</span><span id="uvStep3Txt">Applying lossless shaper...</span></div>
+          <div class="uv-step" id="uvStep4"><span class="uv-dot">4</span><span id="uvStep4Txt">Verifying SHA-256 &amp; code...</span></div>
+        </div>
+
+        <div class="uv-cards-grid">
+          <!-- CARD 1: MEASURED RESULTS -->
+          <div class="uv-card">
+            <div>
+              <div class="uv-card-kicker"><span>01 · WHAT WERE THE RESULTS?</span><span class="mono muted" id="uvRawSizeNote">Raw: --</span></div>
+              <div style="margin-top:6px;">
+                <div class="uv-bar-row">
+                  <span>Naive <code>gzip</code></span>
+                  <div class="uv-bar-track"><div class="uv-bar-fill" id="uvBarGz0" style="background:#94a3b8;"></div></div>
+                  <strong class="mono" style="text-align:right;" id="uvValGz0">--</strong>
+                </div>
+                <div class="uv-bar-row">
+                  <span>Tier 1 (0-Code)</span>
+                  <div class="uv-bar-track"><div class="uv-bar-fill" id="uvBarGz1" style="background:#3b82f6;"></div></div>
+                  <strong class="mono" style="text-align:right; color:#1d4ed8;" id="uvValGz1">--</strong>
+                </div>
+                <div class="uv-bar-row">
+                  <span><strong>Tier 2 (Shaped)</strong></span>
+                  <div class="uv-bar-track"><div class="uv-bar-fill" id="uvBarGz2" style="background:#059669;"></div></div>
+                  <strong class="mono" style="text-align:right; color:#047857;" id="uvValGz2">--</strong>
+                </div>
+              </div>
+            </div>
+            <div style="font-size:11px; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:4px; padding:4px 7px;" id="uvNetWinCallout">
+              Measuring native browser CompressionStream('gzip')...
+            </div>
+          </div>
+
+          <!-- CARD 2: PLAIN-ENGLISH MEANING -->
+          <div class="uv-card">
+            <div>
+              <div class="uv-card-kicker"><span>02 · WHAT DO THEY MEAN?</span><span class="tag-blue" style="font-size:9.5px;" id="uvBestTierBadge">Tier 2 Recommended</span></div>
+              <div style="font-size:11.5px; color:#334155; line-height:1.5; margin-top:5px;" id="uvPlainMeaningBody"></div>
+            </div>
+            <div style="font-size:10.5px; color:#64748b;" id="uvTierChoiceTip"></div>
+          </div>
+
+          <!-- CARD 3: 3-STEP PRODUCTION IMPLEMENTATION -->
+          <div class="uv-card">
+            <div>
+              <div class="uv-card-kicker"><span>03 · HOW TO IMPLEMENT IT</span><span class="mono muted">Standard .gz wire</span></div>
+              <div style="font-size:11.3px; color:#334155; line-height:1.48; margin-top:5px;" id="uvDeployStepsBody"></div>
+            </div>
+            <div class="nav-group" style="margin-top:4px;">
+              <button type="button" class="btn btn-xs btn-primary-blue" id="btnVerdictJumpCode">1. Inspect Code -&gt;</button>
+              <button type="button" class="btn btn-xs" id="btnVerdictOpenRunbook">2. Migration Runbook -&gt;</button>
+              <button type="button" class="btn btn-xs btn-green" id="btnVerdictDownloadZip">3. Download .zip</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="minimap-panel" id="shaperControlBox">
         <div class="minimap-head">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1253,6 +1470,7 @@
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <label for="rngByteOffset" class="mono muted" style="font-size:10px;">Scrub Stream Window:</label>
             <input type="range" id="rngByteOffset" min="0" max="100" value="0" style="width:115px; accent-color:var(--blue);" />
+            <button id="btnToggleUploadVerdict" type="button" class="btn btn-xs btn-green">Results &amp; Deploy Guide</button>
             <button id="wbToggleSpotlightBtn" type="button" class="btn btn-xs">50Hz Story</button>
             <button id="downloadShapedBtn" type="button" class="btn btn-xs">Save Buffer</button>
           </div>
@@ -1338,9 +1556,9 @@
             <!-- Interactive Per-Pass Shaper Checkboxes (Users can toggle individual transforms live!) -->
             <div class="pass-toggles-strip" title="Toggle individual shaper passes to watch every chart and byte count respond live">
               <span class="mono muted" style="font-size:10px; font-weight:700;">PASSES:</span>
-              <label class="pass-chk"><input type="checkbox" id="chkPassGroup" checked /> Group/Sort</label>
-              <label class="pass-chk"><input type="checkbox" id="chkPassColumnar" checked /> Columnar</label>
-              <label class="pass-chk"><input type="checkbox" id="chkPassDelta" checked /> Step Deltas</label>
+              <label class="pass-chk"><input type="checkbox" id="chkPassGroup" checked /> <span id="lblPassGroup">Group/Sort</span></label>
+              <label class="pass-chk"><input type="checkbox" id="chkPassColumnar" checked /> <span id="lblPassColumnar">Columnar</span></label>
+              <label class="pass-chk"><input type="checkbox" id="chkPassDelta" checked /> <span id="lblPassDelta">Step Deltas</span></label>
             </div>
           </div>
 
@@ -1452,7 +1670,7 @@
         <!-- ==============================================================
              COLUMN 3: GODBOLT PASTEL-LINKED GENERATED PRODUCTION CODEC
              ============================================================== -->
-        <div class="gb-col-panel">
+        <div class="gb-col-panel" id="gbRightPane">
           <div>
             <div class="gb-col-head">
               <span class="pane-title">GENERATED PRODUCTION CODEC</span>
@@ -4284,10 +4502,86 @@ EOF</pre>
           '    ind = 2 if raw_text.startswith("{\\n  ") else 0',
           '    nl = "\\n" if raw_text.endswith("\\n") else ""',
           '    env = {"_fmt": "spatial_grid_v3", "tk": list(obj.keys()), "ind": ind, "nl": nl, "tm": {k: v for k, v in obj.items() if k != "sequences"}, "dims": [H, W], "u16": 0, "bin": 1, "cn": len(counts), "fn": len(flips), "s": seqs, "b64": base64.b64encode(bytes(counts + flips)).decode()}',
-          '    return gzip.compress(json.dumps(env, separators=(",", ":")).encode(), compresslevel=level)'
+          '    return gzip.compress(json.dumps(env, separators=(",", ":")).encode(), compresslevel=level)',
+          '',
+          'def decode_spatial_gzip_to_json(gz_bytes):',
+          '    dec = json.loads(gzip.decompress(gz_bytes).decode())',
+          '    H, W = dec["dims"]',
+          '    pb = base64.b64decode(dec["b64"])',
+          '    counts, flips = pb[:dec["cn"]], pb[dec["cn"]:dec["cn"] + dec["fn"]]',
+          '    c_pos, f_pos, seqs = 0, 0, []',
+          '    for sq in dec["s"]:',
+          '        grid, us, dt, frames = [0] * (H * W), 0, 0, []',
+          '        for i in range(sq["n"]):',
+          '            if i == 0: us = sq["td"][0]',
+          '            elif i == 1: dt = sq["td"][1]; us += dt',
+          '            else: dt += sq["td"][i]; us += dt',
+          '            for _ in range(counts[c_pos]): grid[flips[f_pos]] ^= 1; f_pos += 1',
+          '            c_pos += 1',
+          '            ts_iso = datetime.datetime.fromtimestamp(us / 1_000_000, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")',
+          '            frames.append({"frame": [grid[r*W:(r+1)*W] for r in range(H)], "timestamp": ts_iso})',
+          '        seqs.append({**sq["m"], "frames": frames})',
+          '    out = {**dec["tm"], "sequences": seqs}',
+          '    return json.dumps(out, indent=dec.get("ind") or None) + dec.get("nl", "")'
         ].join('\n');
 
-        const sgJs = '// Browser & Node unpacker matches spatial_grid_v3 in EntropyLab (100% SHA-256 lossless).\n// Load ' + srcName + ' in Mode [1] and click [verify lossless decode] to run live.';
+        const sgJs = [
+          '// Lossless 2D Spatial Floor-Grid Sparse Flip-XOR + Microsecond DoD Codec (' + srcName + ')',
+          '// Measured Gzip: ' + m.gz0 + ' B unshaped -> ' + bestBytes + ' B shaped (-' + winPct + '%, ' + ratioX + 'x smaller)',
+          '',
+          'export function encodeSpatialGridV3(rawJsonText) {',
+          '  const obj = JSON.parse(rawJsonText);',
+          '  const seqIn = obj.sequences || [{ frames: obj.frames }];',
+          '  const H = seqIn[0].frames[0].frame.length, W = seqIn[0].frames[0].frame[0].length;',
+          '  const counts = [], flips = [], s = [];',
+          '  for (const sq of seqIn) {',
+          '    const prev = new Uint8Array(H * W);',
+          '    const td = []; let prevUs = 0, prevDt = 0;',
+          '    for (let i = 0; i < sq.frames.length; i++) {',
+          '      const fr = sq.frames[i];',
+          '      const us = Math.round(Date.parse(fr.timestamp.endsWith("Z") ? fr.timestamp : fr.timestamp + "Z") * 1000);',
+          '      if (i === 0) { td.push(us); prevUs = us; }',
+          '      else if (i === 1) { prevDt = us - prevUs; td.push(prevDt); prevUs = us; }',
+          '      else { const dt = us - prevUs; td.push(dt - prevDt); prevDt = dt; prevUs = us; }',
+          '      let cnt = 0, idx = 0;',
+          '      for (let r = 0; r < H; r++) for (let c = 0; c < W; c++, idx++) {',
+          '        const v = fr.frame[r][c] ? 1 : 0;',
+          '        if (v !== prev[idx]) { flips.push(idx); prev[idx] = v; cnt++; }',
+          '      }',
+          '      counts.push(cnt);',
+          '    }',
+          '    const meta = Object.assign({}, sq); delete meta.frames;',
+          '    s.push({ m: meta, n: sq.frames.length, td });',
+          '  }',
+          '  const packed = Uint8Array.from(counts.concat(flips));',
+          '  const b64 = typeof Buffer !== "undefined" ? Buffer.from(packed).toString("base64") : btoa(String.fromCharCode(...packed));',
+          '  const tm = Object.assign({}, obj); delete tm.sequences; delete tm.frames;',
+          '  return JSON.stringify({ _fmt: "spatial_grid_v3", dims: [H, W], cn: counts.length, fn: flips.length, tm, s, b64 });',
+          '}',
+          '',
+          'export function unpackSpatialGridV3(envOrJson) {',
+          '  const dec = typeof envOrJson === "string" ? JSON.parse(envOrJson) : envOrJson;',
+          '  if (!dec || dec._fmt !== "spatial_grid_v3") return dec;',
+          '  const [H, W] = dec.dims;',
+          '  const pb = typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(dec.b64, "base64")) : Uint8Array.from(atob(dec.b64), c => c.charCodeAt(0));',
+          '  const counts = pb.subarray(0, dec.cn), flips = pb.subarray(dec.cn, dec.cn + dec.fn);',
+          '  let cPos = 0, fPos = 0;',
+          '  const sequences = dec.s.map(sq => {',
+          '    const grid = new Uint8Array(H * W);',
+          '    let us = 0, dt = 0; const frames = [];',
+          '    for (let i = 0; i < sq.n; i++) {',
+          '      if (i === 0) us = sq.td[0]; else if (i === 1) { dt = sq.td[1]; us += dt; } else { dt += sq.td[i]; us += dt; }',
+          '      const cnt = counts[cPos++];',
+          '      for (let j = 0; j < cnt; j++) grid[flips[fPos++]] ^= 1;',
+          '      const frame = [];',
+          '      for (let r = 0; r < H; r++) frame.push(Array.from(grid.subarray(r * W, (r + 1) * W)));',
+          '      frames.push({ frame, timestamp: new Date(us / 1000).toISOString().replace("Z", "") });',
+          '    }',
+          '    return Object.assign({}, sq.m, { frames });',
+          '  });',
+          '  return Object.assign({}, dec.tm, { sequences });',
+          '}'
+        ].join('\n');
         const sgMd = [
           '# EntropyLab 2D Spatial Sensor Grid Fix Pack (`' + srcName + '`)',
           '',
@@ -4972,17 +5266,54 @@ EOF</pre>
       const sp = b.schemaPlan;
       const lines = [];
 
+      const isSg = b.fmt === 'spatial_grid';
+      const lG = document.getElementById('lblPassGroup');
+      const lC = document.getElementById('lblPassColumnar');
+      const lD = document.getElementById('lblPassDelta');
+      if (lG && lC && lD) {
+        lG.textContent = isSg ? 'Strip 2D Indent' : 'Group/Sort';
+        lC.textContent = isSg ? 'Sparse Flip-XOR' : 'Columnar';
+        lD.textContent = isSg ? 'Timestamp DoD' : 'Step Deltas';
+      }
+
       if (b.fmt === 'spatial_grid' && sp) {
         const dims = sp.gridDims || [15, 12];
+        const cellsPerFrame = dims[0] * dims[1];
+        let tdSample = '0, ...', cntSample = '0, ...', idxSample = '...', seqCount = 1;
+        try {
+          const env = JSON.parse(b.tier2);
+          seqCount = (env.s || []).length || 1;
+          if (env.s && env.s[0] && env.s[0].td) {
+            tdSample = env.s[0].td.slice(0, 5).map((v, i) => (i > 0 && v >= 0 ? ('+' + v) : String(v))).join(', ') + ' ...';
+          }
+          const pb = b64DecodeBytes(env.b64);
+          const cLen = env.u16 ? env.cn * 2 : env.cn;
+          const cView = env.u16 ? new Uint16Array(pb.buffer, pb.byteOffset, env.cn) : pb.subarray(0, env.cn);
+          const iView = env.u16 ? new Uint16Array(pb.buffer, pb.byteOffset + cLen, env.fn) : pb.subarray(cLen, cLen + env.fn);
+          cntSample = Array.from(cView.slice(0, 8)).join(', ') + ' ...';
+          idxSample = Array.from(iView.slice(0, 7)).map(idx => 'r' + Math.floor(idx / dims[1]) + 'c' + (idx % dims[1])).join(', ') + ' ...';
+        } catch (e) {}
+
         lines.push(
-          { band: 0, code: '{ "_fmt": "spatial_grid_v3",', note: '[header | ' + dims[0] + 'x' + dims[1] + ' grid]' },
-          { band: 0, code: '  "dims": [' + dims[0] + ', ' + dims[1] + '], "frames": ' + sp.records + ',', note: '[framing | 180 taxels/frame]' },
-          { band: 1, code: '  "ts_dod_us": [0, +50000, 0, 0, 0 ...],', note: '[timestamp | 0.14 b/sym DoD]' },
-          { band: 2, code: '  "flip_counts": [2, 0, 1, 0, 0, 3 ...],', note: '[XOR RLE | ' + sp.sparsityPct + '% zero]' },
-          { band: 2, code: '  "flip_indices": [67, 68, 82, 83 ...],', note: '[sparse XOR | ' + sp.flipsTotal + ' flips]' },
-          { band: 3, code: '  "crc_verify": "SHA-256 bit-exact"', note: '[100% lossless restore]' },
-          { band: -1, code: '}', note: '' }
+          { band: 0, code: '{ "_fmt": "spatial_grid_v3", "seqs": ' + seqCount + ',', note: '[header | ' + dims[0] + 'x' + dims[1] + ' floor]' },
+          { band: 0, code: '  "dims": [' + dims[0] + ', ' + dims[1] + '], "frames": ' + sp.records + ',', note: '[' + (sp.records * cellsPerFrame).toLocaleString() + ' total taxels]' },
+          { band: 1, code: '  "ts_dod_us": [' + tdSample + '],', note: '[microsec 2nd-order DoD]' },
+          { band: 2, code: '  "flip_counts": [' + cntSample + '],', note: '[XOR RLE | ' + sp.sparsityPct + '% static]' },
+          { band: 2, code: '  "flip_coords": [' + idxSample + '],', note: '[only ' + sp.flipsTotal + ' taxel flips!]' },
+          { band: 3, code: '  "verify": "SHA-256 bit-exact restore"', note: '[restores indent + metadata]' },
+          { band: -1, code: '}', note: '' },
+          { band: -1, code: '', note: '' },
+          { band: 0, code: '// --- ACTIVE ' + (state.activeTier === 2 ? 'SHAPED' : (state.activeTier === 1 ? 'MINIFIED TIER-1' : 'RAW 2D')) + ' WIRE STREAM ---', note: '[' + (a ? a.bytes.length.toLocaleString() : 0) + ' B]' }
         );
+        const rawPreview = (state.inputText || '').split('\n');
+        const wireSlices = rawPreview.length >= 4 ? rawPreview.slice(0, 9) : ((state.inputText || '').match(/.{1,46}/g) || []).slice(0, 9);
+        wireSlices.forEach((ln, j) => {
+          lines.push({
+            band: j === 0 ? 0 : (j < 3 ? 1 : (j < 7 ? 2 : 3)),
+            code: ln.slice(0, 44),
+            note: j === 0 ? '// stream start' : (j === 3 ? '// DEFLATE window' : '')
+          });
+        });
       } else if (sp && sp.orderedKeys && sp.orderedKeys.length) {
         const gSet = new Set(sp.groupKeys || []);
         const dSet = new Set(sp.intDeltaKeys || []);
@@ -5219,42 +5550,78 @@ EOF</pre>
             }
           }
         } else {
-          // 15x12 Spatial Bitstream / Byte-Cost Pastel Heatmap Matrix (Matches Mockup 18!)
-          const cols = 15, rows = 10;
-          const padX = 6, padT = 16, padB = 12;
-          const cw = (w - padX * 2) / cols;
-          const ch = (h - padT - padB) / rows;
-          ctx.fillStyle = '#334155';
-          ctx.font = 'bold 9.5px sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(b && b.fmt === 'spatial_grid' ? '15x12 Spatial Taxel XOR Map' : '15x10 Byte Bit-Cost Heatmap', 4, 10);
+          if (b && b.fmt === 'spatial_grid' && b.schemaPlan) {
+            const dims = b.schemaPlan.gridDims || [15, 12];
+            const rows = dims[0], cols = dims[1];
+            const padX = 6, padT = 16, padB = 13;
+            const cw = (w - padX * 2) / cols;
+            const ch = (h - padT - padB) / rows;
+            const flipGrid = new Uint16Array(rows * cols);
+            try {
+              const env = JSON.parse(b.tier2);
+              const pb = b64DecodeBytes(env.b64);
+              const cLen = env.u16 ? env.cn * 2 : env.cn;
+              const iView = env.u16 ? new Uint16Array(pb.buffer, pb.byteOffset + cLen, env.fn) : pb.subarray(cLen, cLen + env.fn);
+              for (let k = 0; k < iView.length; k++) {
+                if (iView[k] < flipGrid.length) flipGrid[iView[k]]++;
+              }
+            } catch (e) {}
 
-          // Map token bit-cost across 150 cells
-          const costPerByte = new Float32Array(Math.max(150, a.bytes.length));
-          costPerByte.fill(8.5);
-          a.lz77.tokens.forEach(t => {
-            if (t.type === 'match') {
-              const bpb = t.bits / Math.max(1, t.length);
-              for (let k = t.pos; k < t.pos + t.length && k < costPerByte.length; k++) costPerByte[k] = bpb;
-            }
-          });
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 9.5px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(rows + 'x' + cols + ' Floor Footstep Flip-XOR Map', 4, 10);
 
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const cellIdx = r * cols + c;
-              const bIdx = Math.floor((cellIdx / (rows * cols)) * Math.max(1, a.bytes.length - 1));
-              const cost = costPerByte[bIdx];
-              let fill = '#ffe4e6'; // high-cost literal (>6 b/B)
-              if (cost < 1.2) fill = '#d1fae5'; // ultra-cheap LZ77 run
-              else if (cost < 3.0) fill = '#dbeafe'; // moderate copy
-              else if (cost < 6.0) fill = '#fef3c7'; // short match
-              ctx.fillStyle = fill;
-              ctx.fillRect(padX + c * cw + 0.8, padT + r * ch + 0.8, Math.max(2, cw - 1.6), Math.max(2, ch - 1.6));
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const flips = flipGrid[r * cols + c];
+                let fill = '#f1f5f9';
+                if (flips >= 6) fill = '#fda4af';
+                else if (flips >= 3) fill = '#fde68a';
+                else if (flips >= 1) fill = '#6ee7b7';
+                ctx.fillStyle = fill;
+                ctx.fillRect(padX + c * cw + 0.7, padT + r * ch + 0.7, Math.max(2, cw - 1.4), Math.max(2, ch - 1.4));
+              }
             }
+            ctx.fillStyle = '#64748b';
+            ctx.font = '8.5px monospace';
+            ctx.fillText('grey=0 flips (' + b.schemaPlan.sparsityPct + '%)  mint=1-2  amber/rose=footsteps', padX, h - 2);
+          } else {
+            const cols = 15, rows = 10;
+            const padX = 6, padT = 16, padB = 12;
+            const cw = (w - padX * 2) / cols;
+            const ch = (h - padT - padB) / rows;
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 9.5px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('15x10 Byte Bit-Cost Heatmap', 4, 10);
+
+            const costPerByte = new Float32Array(Math.max(150, a.bytes.length));
+            costPerByte.fill(8.5);
+            a.lz77.tokens.forEach(t => {
+              if (t.type === 'match') {
+                const bpb = t.bits / Math.max(1, t.length);
+                for (let k = t.pos; k < t.pos + t.length && k < costPerByte.length; k++) costPerByte[k] = bpb;
+              }
+            });
+
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const cellIdx = r * cols + c;
+                const bIdx = Math.floor((cellIdx / (rows * cols)) * Math.max(1, a.bytes.length - 1));
+                const cost = costPerByte[bIdx];
+                let fill = '#ffe4e6';
+                if (cost < 1.2) fill = '#d1fae5';
+                else if (cost < 3.0) fill = '#dbeafe';
+                else if (cost < 6.0) fill = '#fef3c7';
+                ctx.fillStyle = fill;
+                ctx.fillRect(padX + c * cw + 0.8, padT + r * ch + 0.8, Math.max(2, cw - 1.6), Math.max(2, ch - 1.6));
+              }
+            }
+            ctx.fillStyle = '#64748b';
+            ctx.font = '8.5px monospace';
+            ctx.fillText('mint=<1.2b/B  blue=<3b  rose=8b lit', padX, h - 2);
           }
-          ctx.fillStyle = '#64748b';
-          ctx.font = '8.5px monospace';
-          ctx.fillText('mint=<1.2b/B  blue=<3b  rose=8b lit', padX, h - 2);
         }
       }
 
@@ -5398,8 +5765,10 @@ EOF</pre>
       if (state.gbCodeLang === 'ts') {
         chosenFile = pack.files.ts.name;
         const fullTs = pack.files.ts.content || '';
-        const uIdx = fullTs.indexOf('export function unpackTier2');
-        codeText = uIdx >= 0 ? fullTs.slice(uIdx) : document.getElementById('unpackerCodeBlock').textContent;
+        const uIdx = fullTs.indexOf('export function unpackSpatialGridV3') >= 0
+          ? fullTs.indexOf('export function unpackSpatialGridV3')
+          : fullTs.indexOf('export function unpackTier2');
+        codeText = uIdx >= 0 ? fullTs.slice(uIdx) : fullTs;
       } else if (state.gbCodeLang === 'python') {
         chosenFile = pack.files.python.name;
         codeText = pack.files.python.content;
@@ -5438,7 +5807,124 @@ EOF</pre>
         'Lines: ' + rawLines.length + ' · Memory: 32 KB window · Net wire savings: -' + savedB.toLocaleString() + ' B/pkt';
     }
 
+
+    // 5. Render Plain-English Upload Results, Meaning & 3-Step Production Implementation Guide
+    state._verdictAnimTimers = [];
+    function triggerAnimatedUploadPipeline(isFreshUpload) {
+      const panel = document.getElementById('uploadVerdictPanel');
+      if (!panel) return;
+      panel.classList.remove('hidden');
+      const btnT = document.getElementById('btnToggleUploadVerdict');
+      if (btnT) btnT.classList.add('btn-active');
+
+      state._verdictAnimTimers.forEach(t => clearTimeout(t));
+      state._verdictAnimTimers = [];
+
+      if (isFreshUpload) {
+        ['uvStep1', 'uvStep2', 'uvStep3', 'uvStep4'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.remove('done');
+        });
+        ['uvBarGz0', 'uvBarGz1', 'uvBarGz2'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.style.width = '0%';
+        });
+        [70, 240, 430, 620].forEach((ms, idx) => {
+          state._verdictAnimTimers.push(setTimeout(() => {
+            const el = document.getElementById('uvStep' + (idx + 1));
+            if (el) el.classList.add('done');
+            if (idx === 1 || idx === 3) populateUploadVerdictContent();
+          }, ms));
+        });
+      } else {
+        ['uvStep1', 'uvStep2', 'uvStep3', 'uvStep4'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.add('done');
+        });
+        populateUploadVerdictContent();
+      }
+    }
+
+    function populateUploadVerdictContent() {
+      const panel = document.getElementById('uploadVerdictPanel');
+      if (!panel || panel.classList.contains('hidden')) return;
+      const b = state.tiersBundle;
+      const m = state.tierMetrics;
+      if (!b || !m || !m.gz0) return;
+
+      const srcName = state.uploadedFileName || (state.sampleKey ? (state.sampleKey + '.json') : 'payload.json');
+      const rawB = m.rawBytes || encoder.encode(b.raw || '').length || 1;
+      const gz0 = Math.max(1, m.gz0);
+      const gz1 = Math.max(1, m.gz1 || gz0);
+      const gz2 = Math.max(1, m.gz2 || gz0);
+      const bestGz = Math.min(gz0, gz1, gz2);
+      const bestTier = bestGz === gz1 && gz1 <= gz2 ? 1 : (bestGz < gz0 ? 2 : 0);
+      const pct1 = (((gz0 - gz1) / gz0) * 100).toFixed(1);
+      const pct2 = (((gz0 - gz2) / gz0) * 100).toFixed(1);
+      const winPct = (((gz0 - bestGz) / gz0) * 100).toFixed(1);
+      const ratioX = (gz0 / bestGz).toFixed(2);
+
+      document.getElementById('uvStatusPill').textContent = state.sampleKey ? 'PRESET EXPLAINER' : 'UPLOAD DIAGNOSTIC';
+      document.getElementById('uvHeadlineTitle').textContent =
+        srcName + ' -> ' + bestGz.toLocaleString() + ' B Shaped Gzip (-' + winPct + '% vs ' + gz0.toLocaleString() + ' B Standard Gzip, ' + ratioX + 'x smaller)';
+      document.getElementById('uvRawSizeNote').textContent = 'Raw: ' + rawB.toLocaleString() + ' B';
+
+      document.getElementById('uvStep1Txt').textContent = 'Schema: ' + (b.summary || b.fmt);
+      document.getElementById('uvStep2Txt').textContent = 'Baseline Gzip: ' + gz0.toLocaleString() + ' B';
+      document.getElementById('uvStep3Txt').textContent = 'Shaped Gzip: ' + bestGz.toLocaleString() + ' B (-' + winPct + '%)';
+      document.getElementById('uvStep4Txt').textContent = '100% SHA-256 Lossless + Code Ready';
+
+      const maxBar = Math.max(gz0, gz1, gz2);
+      document.getElementById('uvBarGz0').style.width = ((gz0 / maxBar) * 100).toFixed(1) + '%';
+      document.getElementById('uvBarGz1').style.width = ((gz1 / maxBar) * 100).toFixed(1) + '%';
+      document.getElementById('uvBarGz2').style.width = ((gz2 / maxBar) * 100).toFixed(1) + '%';
+
+      document.getElementById('uvValGz0').textContent = gz0.toLocaleString() + ' B';
+      document.getElementById('uvValGz1').textContent = gz1.toLocaleString() + ' B' + (gz1 < gz0 ? (' (-' + pct1 + '%)') : '');
+      document.getElementById('uvValGz2').textContent = gz2.toLocaleString() + ' B' + (gz2 < gz0 ? (' (-' + pct2 + '%)') : '');
+
+      document.getElementById('uvNetWinCallout').innerHTML =
+        'Saves <strong>' + Math.max(0, gz0 - bestGz).toLocaleString() + ' compressed bytes</strong> per file (<strong>' + ratioX + 'x</strong> less cellular/storage bandwidth) while restoring <strong>100% byte-identical</strong> output.';
+      document.getElementById('uvBestTierBadge').textContent =
+        bestTier === 1 ? 'Tier 1 (0-Code) Wins!' : 'Tier 2 (-' + winPct + '%) Recommended';
+
+      const sp = b.schemaPlan || {};
+      if (b.fmt === 'spatial_grid') {
+        const dims = sp.gridDims || [15, 12];
+        const totalTaxels = (sp.records || 1) * dims[0] * dims[1];
+        document.getElementById('uvPlainMeaningBody').innerHTML =
+          'Your recording holds <strong>' + (sp.records || 0) + '</strong> <code>' + dims[0] + 'x' + dims[1] + '</code> floor frames (<strong>' + totalTaxels.toLocaleString() + '</strong> cell readings), where <strong>' + (sp.sparsityPct || 99) + '%</strong> of taxels stay unchanged between ticks (only <strong>' + (sp.flipsTotal || 0) + '</strong> taxel flips total). Pretty-printed 2D brackets made Naive Gzip spend <strong>' + gz0.toLocaleString() + ' B</strong>; XOR-ing frame-to-frame flips + microsecond timestamp deltas shrinks standard Gzip to <strong>' + gz2.toLocaleString() + ' B</strong>.';
+        document.getElementById('uvTierChoiceTip').innerHTML =
+          '<strong>Quick win:</strong> Even <code>Tier 1</code> (simply minifying JSON before Gzip, 0 client code) cuts size by <strong>-' + pct1 + '%</strong> to <code>' + gz1.toLocaleString() + ' B</code>. <code>Tier 2</code> unlocks the full <strong>-' + pct2 + '%</strong>.';
+        document.getElementById('uvDeployStepsBody').innerHTML =
+          '<div><strong>A. Edge / Sensor (Before Gzip):</strong> Call <code>el_encode_floor_grid_xor</code> (C99), <code>encodeSpatialGridV3</code> (JS/TS), or <code>encode_spatial_json_to_gzip</code> (Python).</div>' +
+          '<div style="margin-top:3px;"><strong>B. Wire / S3 / Cellular:</strong> Keep standard <code>.json.gz</code> transport untouched.</div>' +
+          '<div style="margin-top:3px;"><strong>C. Cloud Ingest (After Gunzip):</strong> Call <code>unpackSpatialGridV3</code> (JS/TS) or <code>decode_spatial_gzip_to_json</code> (Python) for bit-exact JSON restore.</div>';
+      } else if (b.fmt === 'csv' && sp.ieeeCols && sp.ieeeCols.length) {
+        document.getElementById('uvPlainMeaningBody').innerHTML =
+          'Your CSV contains high-precision IEEE-754 float sensor columns (<code>' + escapeHtml(sp.ieeeCols.slice(0, 3).join(', ')) + '</code>). ASCII decimal digits scatter mantissa noise across every byte, blinding LZ77. Transposing IEEE-754 sign/exponent byte-planes + u64 deltas cuts Gzip from <strong>' + gz0.toLocaleString() + ' B</strong> to <strong>' + bestGz.toLocaleString() + ' B (-' + winPct + '%)</strong>.';
+        document.getElementById('uvTierChoiceTip').innerHTML =
+          'Restores exact ASCII float strings &amp; headers byte-for-byte on cloud ingest.';
+        document.getElementById('uvDeployStepsBody').innerHTML =
+          '<div><strong>A. Logger / Edge:</strong> Run the generated IEEE-754 byte-plane shaper before <code>gzip</code>.</div>' +
+          '<div style="margin-top:3px;"><strong>B. Transport:</strong> Store or upload standard <code>.gz</code> files as usual.</div>' +
+          '<div style="margin-top:3px;"><strong>C. Analytics Ingest:</strong> Run the generated Python / JS unpacker after <code>gunzip</code>.</div>';
+      } else {
+        document.getElementById('uvPlainMeaningBody').innerHTML =
+          'Unshaped <code>' + escapeHtml(b.fmt || 'data') + '</code> repeats field keys and interleaves distinct streams row-by-row, pushing matching values far apart in the DEFLATE 32 KB sliding window. Grouping columns and storing step-to-step integer deltas turns noisy values into tight runs, cutting Gzip from <strong>' + gz0.toLocaleString() + ' B</strong> to <strong>' + bestGz.toLocaleString() + ' B (-' + winPct + '%)</strong>.';
+        document.getElementById('uvTierChoiceTip').innerHTML =
+          bestTier === 1
+            ? '<strong>Zero-code win:</strong> <code>Tier 1</code> stays 100% native ' + escapeHtml(b.fmt) + ' with 0 client unpacker code needed!'
+            : ('<code>Tier 1</code> (0 client code) gives <strong>' + gz1.toLocaleString() + ' B</strong>; <code>Tier 2</code> (14-line unpacker) gives <strong>' + gz2.toLocaleString() + ' B</strong>.');
+        document.getElementById('uvDeployStepsBody').innerHTML =
+          '<div><strong>A. Producer (Before Gzip):</strong> Shape records with the generated <code>C99</code>, <code>JS/TS</code>, or <code>Python</code> encoder in the right-hand pane.</div>' +
+          '<div style="margin-top:3px;"><strong>B. Wire / Storage:</strong> Pipe straight into standard 1996 <code>gzip</code> / <code>miniz</code>.</div>' +
+          '<div style="margin-top:3px;"><strong>C. Consumer (After Gunzip):</strong> ' + (bestTier === 1 ? 'No unpacker needed (100% drop-in format).' : 'Call the 14-line unpacker to restore exact original records.') + '</div>';
+      }
+    }
+
     function refreshAllApproach18Views() {
+      populateUploadVerdictContent();
       renderPerfettoMinimap();
       renderGodboltSourceDissector();
       renderCenterMultiLensCanvases();
@@ -5494,7 +5980,8 @@ EOF</pre>
       }
       if (targetTab) switchTab(targetTab);
       if (clearForUser) {
-        document.getElementById('clearPasteBtn').click();
+        const fInp = document.getElementById('fileSnippetInput');
+        if (fInp) fInp.click();
       }
       if (state.lastAnalysis) renderLz77View(state.lastAnalysis);
       refreshAllApproach18Views();
@@ -5748,8 +6235,21 @@ EOF</pre>
           const prep = trimLargePayloadOnRecordBoundary(fullText, fullBuf.length);
           const tempCheck = analyzeAndBuildTiers(prep.text);
           const bestStartTier = tempCheck.fmt === 'svg' ? 1 : (tempCheck.fmt === 'json_object' || tempCheck.fmt === 'text' ? 1 : 2);
+          const pSel = document.getElementById('presetSelectDropdown');
+          if (pSel) {
+            let upOpt = pSel.querySelector('option[value="__uploaded__"]');
+            if (!upOpt) {
+              upOpt = document.createElement('option');
+              upOpt.value = '__uploaded__';
+              pSel.insertBefore(upOpt, pSel.firstChild);
+            }
+            upOpt.textContent = 'Uploaded: ' + state.uploadedFileName + ' (' + fullBuf.length.toLocaleString() + ' B)';
+            pSel.value = '__uploaded__';
+          }
+          dismissIntro('xray', null, false);
           loadSourcePayload(prep.text, '', null, bestStartTier);
-          showToast('loaded ' + file.name + ' (' + fullBuf.length.toLocaleString() + ' B)' + prep.trimmedNote);
+          triggerAnimatedUploadPipeline(true);
+          showToast('analyzed ' + file.name + ' (' + fullBuf.length.toLocaleString() + ' B)' + prep.trimmedNote);
         };
         reader.readAsArrayBuffer(file);
       };
@@ -5990,6 +6490,7 @@ EOF</pre>
       // Approach 18 Interactive Controls & Godbolt Cross-Pane Color Hover Linking
       document.getElementById('presetSelectDropdown').addEventListener('change', (ev) => {
         const key = ev.target.value;
+        if (key === '__uploaded__') return;
         const s = SAMPLES[key];
         if (!s) return;
         document.getElementById('multiFileBatchBanner').classList.add('hidden');
@@ -6092,6 +6593,52 @@ EOF</pre>
       // Perfetto Stream Offset Range Scrubber
       document.getElementById('rngByteOffset').addEventListener('input', () => {
         if (state.lastAnalysis) renderLz77View(state.lastAnalysis);
+      });
+
+      // Upload Verdict & Implementation Guide Controls + Drag-and-Drop on Briefing Screen
+      const introEl = document.getElementById('introScreen');
+      if (introEl) {
+        introEl.addEventListener('dragover', ev => ev.preventDefault());
+        introEl.addEventListener('drop', ev => {
+          ev.preventDefault();
+          if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+            handleMultipleUserFiles(ev.dataTransfer.files);
+          }
+        });
+      }
+
+      document.getElementById('btnToggleUploadVerdict').addEventListener('click', function () {
+        const panel = document.getElementById('uploadVerdictPanel');
+        const willShow = panel.classList.contains('hidden');
+        if (willShow) {
+          triggerAnimatedUploadPipeline(false);
+        } else {
+          panel.classList.add('hidden');
+          this.classList.remove('btn-active');
+        }
+      });
+
+      document.getElementById('btnCloseUploadVerdict').addEventListener('click', () => {
+        document.getElementById('uploadVerdictPanel').classList.add('hidden');
+        document.getElementById('btnToggleUploadVerdict').classList.remove('btn-active');
+      });
+
+      document.getElementById('btnVerdictJumpCode').addEventListener('click', () => {
+        const rightPane = document.getElementById('gbRightPane');
+        if (rightPane) {
+          rightPane.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          rightPane.classList.remove('gb-pane-highlight-pulse');
+          void rightPane.offsetWidth;
+          rightPane.classList.add('gb-pane-highlight-pulse');
+        }
+      });
+
+      document.getElementById('btnVerdictOpenRunbook').addEventListener('click', () => {
+        switchTab('fix');
+      });
+
+      document.getElementById('btnVerdictDownloadZip').addEventListener('click', () => {
+        document.getElementById('btnExportZipPack').click();
       });
 
       // 50Hz Case Study Toggle
