@@ -848,6 +848,12 @@
       100% { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); border-color: var(--rule); }
     }
 
+    .drop-target-active {
+      border-color: #059669 !important;
+      background: #ecfdf5 !important;
+      color: #065f46 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22) !important;
+    }
     .gb-pane-highlight-pulse {
       animation: el-pane-pulse 1.15s ease 2;
     }
@@ -1336,7 +1342,7 @@
           <option value="tiny">tiny_ack.json (37 B)</option>
         </select>
 
-        <label for="fileSnippetInput" class="btn" style="cursor:pointer;">Upload Payload / Drop File</label>
+        <label id="btnUploadDropTop" for="fileSnippetInput" class="btn" style="cursor:pointer;" title="Click to browse or drag and drop files directly here">Upload Payload / Drop File</label>
         <input id="fileSnippetInput" type="file" multiple accept=".json,.jsonl,.ndjson,.csv,.geojson,.svg,.txt,.log,.xlsx,.zip" class="hidden" />
 
         <div class="seg-group" role="group" aria-label="Shaping Tier">
@@ -1547,7 +1553,7 @@
 
             <div class="gb-col-subbar">
               <div class="nav-group">
-                <label for="fileSnippetInput" class="btn btn-xs" style="cursor:pointer;">Upload / Drop</label>
+                <label id="btnUploadDropLeft" for="fileSnippetInput" class="btn btn-xs" style="cursor:pointer;" title="Click to browse or drag and drop files directly here">Upload / Drop</label>
                 <button id="clearPasteBtn" type="button" class="btn btn-xs">Paste Custom</button>
               </div>
               <span class="mono muted" style="font-size:10px;" id="gbLeftFileLbl">50Hz_ADC_Burst.json</span>
@@ -2448,9 +2454,10 @@ EOF</pre>
       };
 
       const sparsityPct = ((1 - activeCells / Math.max(1, totalFrames * H * W)) * 100).toFixed(1);
+      const unchangedPct = ((1 - flipIdxArr.length / Math.max(1, totalFrames * H * W)) * 100).toFixed(1);
       return {
         fmt: 'spatial_grid',
-        summary: 'spatial_grid (' + totalFrames + ' ' + H + 'x' + W + ' frames, ' + sparsityPct + '% sparse)',
+        summary: 'spatial_grid (' + totalFrames + ' ' + H + 'x' + W + ' frames, ' + sparsityPct + '% empty, ' + unchangedPct + '% unchanged)',
         raw: rawText,
         tier1: tier1Str,
         tier2: tier2Str,
@@ -2463,6 +2470,7 @@ EOF</pre>
           isBinary: isBinary,
           flipsTotal: flipIdxArr.length,
           sparsityPct: Number(sparsityPct),
+          unchangedPct: Number(unchangedPct),
           orderedKeys: ['timestamp', 'frame[' + H + 'x' + W + ']'],
           groupKeys: [],
           intDeltaKeys: ['timestamp_us_dod', 'taxel_flip_xor'],
@@ -4472,56 +4480,78 @@ EOF</pre>
 
         const sgPy = [
           '#!/usr/bin/env python3',
-          '"""Lossless 2D Spatial Floor-Grid Sparse Flip-XOR + Microsecond DoD Codec for ' + srcName + '"""',
-          'import base64, datetime, gzip, json, re, sys',
+          '# Lossless 2D Spatial Floor-Grid Sparse Flip-XOR + Microsecond DoD Codec for ' + srcName,
+          'import base64, datetime, gzip, json, re, struct',
           '',
           'def encode_spatial_json_to_gzip(raw_text, level=6):',
           '    obj = json.loads(raw_text)',
-          '    H = len(obj["sequences"][0]["frames"][0]["frame"])',
-          '    W = len(obj["sequences"][0]["frames"][0]["frame"][0])',
-          '    counts, flips, seqs = bytearray(), bytearray(), []',
-          '    for sq in obj["sequences"]:',
+          '    wm = "sequences" if "sequences" in obj else "frames_only"',
+          '    seq_in = obj["sequences"] if wm == "sequences" else [{"frames": obj["frames"]}]',
+          '    H, W = len(seq_in[0]["frames"][0]["frame"]), len(seq_in[0]["frames"][0]["frame"][0])',
+          '    u16 = 1 if (H * W) > 255 else 0',
+          '    counts, flips, seqs = [], [], []',
+          '    for sq in seq_in:',
           '        prev = [0] * (H * W)',
+          '        has_ts = "timestamp" in sq["frames"][0]',
           '        td, prev_us, prev_dt, meta_ts = [], 0, 0, ["T", 6, False]',
           '        for i, fr in enumerate(sq["frames"]):',
-          '            m = re.fullmatch(r"(\\d{4}-\\d{2}-\\d{2})([T ])(\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d{1,6}))?(Z)?", fr["timestamp"])',
-          '            dt0 = datetime.datetime.fromisoformat(m.group(1) + "T" + m.group(3) + "+00:00")',
-          '            frac = m.group(4) or ""',
-          '            us = int(dt0.timestamp() * 1_000_000) + (int(frac.ljust(6, "0")) if frac else 0)',
-          '            meta_ts = [m.group(2), len(frac), bool(m.group(5))]',
-          '            if i == 0: td.append(us); prev_us = us',
-          '            elif i == 1: prev_dt = us - prev_us; td.append(prev_dt); prev_us = us',
-          '            else: dt = us - prev_us; td.append(dt - prev_dt); prev_dt = dt; prev_us = us',
+          '            if has_ts:',
+          '                m = re.fullmatch(r"(\\d{4}-\\d{2}-\\d{2})([T ])(\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d{1,6}))?(Z)?", fr["timestamp"])',
+          '                dt0 = datetime.datetime.fromisoformat(m.group(1) + "T" + m.group(3) + "+00:00")',
+          '                frac = m.group(4) or ""',
+          '                us = int(dt0.timestamp()) * 1_000_000 + (int(frac.ljust(6, "0")) if frac else 0)',
+          '                meta_ts = [m.group(2), len(frac), bool(m.group(5))]',
+          '                if i == 0: td.append(us); prev_us = us',
+          '                elif i == 1: prev_dt = us - prev_us; td.append(prev_dt); prev_us = us',
+          '                else: dt = us - prev_us; td.append(dt - prev_dt); prev_dt = dt; prev_us = us',
           '            cnt, idx = 0, 0',
           '            for row in fr["frame"]:',
           '                for val in row:',
           '                    if val != prev[idx]: flips.append(idx); prev[idx] = val; cnt += 1',
           '                    idx += 1',
           '            counts.append(cnt)',
-          '        seqs.append({"sk": list(sq.keys()), "fk": list(sq["frames"][0].keys()), "m": {k: v for k, v in sq.items() if k != "frames"}, "n": len(sq["frames"]), "tm": meta_ts, "td": td})',
-          '    ind = 2 if raw_text.startswith("{\\n  ") else 0',
-          '    nl = "\\n" if raw_text.endswith("\\n") else ""',
-          '    env = {"_fmt": "spatial_grid_v3", "tk": list(obj.keys()), "ind": ind, "nl": nl, "tm": {k: v for k, v in obj.items() if k != "sequences"}, "dims": [H, W], "u16": 0, "bin": 1, "cn": len(counts), "fn": len(flips), "s": seqs, "b64": base64.b64encode(bytes(counts + flips)).decode()}',
+          '        seqs.append({"sk": list(sq.keys()), "fk": list(sq["frames"][0].keys()), "m": {k: v for k, v in sq.items() if k != "frames"}, "n": len(sq["frames"]), "ht": 1 if has_ts else 0, "tm": meta_ts, "td": td})',
+          '    ind = 2 if (raw_text.startswith("{\\n  ") or raw_text.startswith("{\\r\\n  ")) else 0',
+          '    nl = "\\r\\n" if raw_text.endswith("\\r\\n") else ("\\n" if raw_text.endswith("\\n") else "")',
+          '    packed = struct.pack(f"<{len(counts)}H{len(flips)}H", *counts, *flips) if u16 else bytes(counts + flips)',
+          '    env = {"_fmt": "spatial_grid_v3", "wm": wm, "tk": list(obj.keys()), "ind": ind, "nl": nl, "tm": {k: v for k, v in obj.items() if k not in ("sequences", "frames")}, "dims": [H, W], "u16": u16, "bin": 1, "cn": len(counts), "fn": len(flips), "s": seqs, "b64": base64.b64encode(packed).decode()}',
           '    return gzip.compress(json.dumps(env, separators=(",", ":")).encode(), compresslevel=level)',
           '',
           'def decode_spatial_gzip_to_json(gz_bytes):',
-          '    dec = json.loads(gzip.decompress(gz_bytes).decode())',
+          '    raw_str = gzip.decompress(gz_bytes).decode()',
+          '    dec = json.loads(raw_str)',
+          '    if not isinstance(dec, dict) or dec.get("_fmt") != "spatial_grid_v3":',
+          '        return raw_str',
           '    H, W = dec["dims"]',
           '    pb = base64.b64decode(dec["b64"])',
-          '    counts, flips = pb[:dec["cn"]], pb[dec["cn"]:dec["cn"] + dec["fn"]]',
+          '    if dec.get("u16"):',
+          '        counts = struct.unpack_from(f"<{dec[\'cn\']}H", pb, 0)',
+          '        flips = struct.unpack_from(f"<{dec[\'fn\']}H", pb, dec["cn"] * 2)',
+          '    else:',
+          '        counts, flips = pb[:dec["cn"]], pb[dec["cn"]:dec["cn"] + dec["fn"]]',
           '    c_pos, f_pos, seqs = 0, 0, []',
           '    for sq in dec["s"]:',
           '        grid, us, dt, frames = [0] * (H * W), 0, 0, []',
+          '        sep, flen, has_z = sq.get("tm", ["T", 6, False])',
+          '        has_ts, fk_list = sq.get("ht", 1), sq.get("fk", ["frame", "timestamp"])',
           '        for i in range(sq["n"]):',
-          '            if i == 0: us = sq["td"][0]',
-          '            elif i == 1: dt = sq["td"][1]; us += dt',
-          '            else: dt += sq["td"][i]; us += dt',
+          '            if has_ts:',
+          '                if i == 0: us = sq["td"][0]',
+          '                elif i == 1: dt = sq["td"][1]; us += dt',
+          '                else: dt += sq["td"][i]; us += dt',
           '            for _ in range(counts[c_pos]): grid[flips[f_pos]] ^= 1; f_pos += 1',
           '            c_pos += 1',
-          '            ts_iso = datetime.datetime.fromtimestamp(us / 1_000_000, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")',
-          '            frames.append({"frame": [grid[r*W:(r+1)*W] for r in range(H)], "timestamp": ts_iso})',
-          '        seqs.append({**sq["m"], "frames": frames})',
-          '    out = {**dec["tm"], "sequences": seqs}',
+          '            fr_map = {"frame": [grid[r*W:(r+1)*W] for r in range(H)]}',
+          '            if has_ts:',
+          '                base_iso = datetime.datetime.fromtimestamp(us // 1_000_000, tz=datetime.timezone.utc).strftime("%Y-%m-" + "%d" + sep + "%H:%M:%S")',
+          '                frac_iso = ("." + str(us % 1_000_000).zfill(6)[:flen]) if flen > 0 else ""',
+          '                fr_map["timestamp"] = base_iso + frac_iso + ("Z" if has_z else "")',
+          '            frames.append({k: fr_map[k] for k in fk_list if k in fr_map})',
+          '        full = {**sq["m"], "frames": frames}',
+          '        seqs.append({k: full[k] for k in sq.get("sk", list(full.keys()))})',
+          '    wm = dec.get("wm", "sequences")',
+          '    full_top = {**dec["tm"], ("sequences" if wm == "sequences" else "frames"): (seqs if wm == "sequences" else seqs[0]["frames"])}',
+          '    out = {k: full_top[k] for k in dec.get("tk", list(full_top.keys()))}',
           '    return json.dumps(out, indent=dec.get("ind") or None) + dec.get("nl", "")'
         ].join('\n');
 
@@ -4531,18 +4561,28 @@ EOF</pre>
           '',
           'export function encodeSpatialGridV3(rawJsonText) {',
           '  const obj = JSON.parse(rawJsonText);',
-          '  const seqIn = obj.sequences || [{ frames: obj.frames }];',
+          '  const wm = Array.isArray(obj.sequences) ? "sequences" : "frames_only";',
+          '  const seqIn = wm === "sequences" ? obj.sequences : [{ frames: obj.frames }];',
           '  const H = seqIn[0].frames[0].frame.length, W = seqIn[0].frames[0].frame[0].length;',
+          '  const u16 = (H * W) > 255 ? 1 : 0;',
           '  const counts = [], flips = [], s = [];',
           '  for (const sq of seqIn) {',
-          '    const prev = new Uint8Array(H * W);',
-          '    const td = []; let prevUs = 0, prevDt = 0;',
+          '    const sk = Object.keys(sq), fk = Object.keys(sq.frames[0]);',
+          '    const hasTs = "timestamp" in sq.frames[0];',
+          '    const prev = new Uint16Array(H * W);',
+          '    const td = []; let prevUs = 0, prevDt = 0, tm = ["T", 6, false];',
           '    for (let i = 0; i < sq.frames.length; i++) {',
           '      const fr = sq.frames[i];',
-          '      const us = Math.round(Date.parse(fr.timestamp.endsWith("Z") ? fr.timestamp : fr.timestamp + "Z") * 1000);',
-          '      if (i === 0) { td.push(us); prevUs = us; }',
-          '      else if (i === 1) { prevDt = us - prevUs; td.push(prevDt); prevUs = us; }',
-          '      else { const dt = us - prevUs; td.push(dt - prevDt); prevDt = dt; prevUs = us; }',
+          '      if (hasTs) {',
+          '        const m = fr.timestamp.match(/^(\\d{4}-\\d{2}-\\d{2})([T ])(\\d{2}:\\d{2}:\\d{2})(?:\\.(\\d{1,6}))?(Z)?$/);',
+          '        const secMs = Date.parse(m[1] + "T" + m[3] + "Z");',
+          '        const frac = m[4] || "";',
+          '        const us = secMs * 1000 + (frac ? parseInt(frac.padEnd(6, "0"), 10) : 0);',
+          '        tm = [m[2], frac.length, Boolean(m[5])];',
+          '        if (i === 0) { td.push(us); prevUs = us; }',
+          '        else if (i === 1) { prevDt = us - prevUs; td.push(prevDt); prevUs = us; }',
+          '        else { const dt = us - prevUs; td.push(dt - prevDt); prevDt = dt; prevUs = us; }',
+          '      }',
           '      let cnt = 0, idx = 0;',
           '      for (let r = 0; r < H; r++) for (let c = 0; c < W; c++, idx++) {',
           '        const v = fr.frame[r][c] ? 1 : 0;',
@@ -4550,13 +4590,20 @@ EOF</pre>
           '      }',
           '      counts.push(cnt);',
           '    }',
-          '    const meta = Object.assign({}, sq); delete meta.frames;',
-          '    s.push({ m: meta, n: sq.frames.length, td });',
+          '    const meta = {}; for (const k of sk) if (k !== "frames") meta[k] = sq[k];',
+          '    s.push({ sk, fk, m: meta, n: sq.frames.length, ht: hasTs ? 1 : 0, tm, td });',
           '  }',
-          '  const packed = Uint8Array.from(counts.concat(flips));',
-          '  const b64 = typeof Buffer !== "undefined" ? Buffer.from(packed).toString("base64") : btoa(String.fromCharCode(...packed));',
-          '  const tm = Object.assign({}, obj); delete tm.sequences; delete tm.frames;',
-          '  return JSON.stringify({ _fmt: "spatial_grid_v3", dims: [H, W], cn: counts.length, fn: flips.length, tm, s, b64 });',
+          '  const cBuf = u16 ? new Uint8Array(new Uint16Array(counts).buffer) : Uint8Array.from(counts);',
+          '  const fBuf = u16 ? new Uint8Array(new Uint16Array(flips).buffer) : Uint8Array.from(flips);',
+          '  const packed = new Uint8Array(cBuf.length + fBuf.length);',
+          '  packed.set(cBuf, 0); packed.set(fBuf, cBuf.length);',
+          '  let binStr = ""; for (let i = 0; i < packed.length; i++) binStr += String.fromCharCode(packed[i]);',
+          '  const b64 = typeof Buffer !== "undefined" ? Buffer.from(packed).toString("base64") : btoa(binStr);',
+          '  const tk = Object.keys(obj), topMeta = {};',
+          '  for (const k of tk) if (k !== "sequences" && k !== "frames") topMeta[k] = obj[k];',
+          '  const ind = (rawJsonText.startsWith("{\\n  ") || rawJsonText.startsWith("{\\r\\n  ")) ? 2 : 0;',
+          '  const nl = rawJsonText.endsWith("\\r\\n") ? "\\r\\n" : (rawJsonText.endsWith("\\n") ? "\\n" : "");',
+          '  return JSON.stringify({ _fmt: "spatial_grid_v3", wm, tk, ind, nl, tm: topMeta, dims: [H, W], u16, bin: 1, cn: counts.length, fn: flips.length, s, b64 });',
           '}',
           '',
           'export function unpackSpatialGridV3(envOrJson) {',
@@ -4564,22 +4611,53 @@ EOF</pre>
           '  if (!dec || dec._fmt !== "spatial_grid_v3") return dec;',
           '  const [H, W] = dec.dims;',
           '  const pb = typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(dec.b64, "base64")) : Uint8Array.from(atob(dec.b64), c => c.charCodeAt(0));',
-          '  const counts = pb.subarray(0, dec.cn), flips = pb.subarray(dec.cn, dec.cn + dec.fn);',
+          '  const cLen = dec.u16 ? dec.cn * 2 : dec.cn;',
+          '  const counts = dec.u16 ? new Uint16Array(pb.buffer, pb.byteOffset, dec.cn) : pb.subarray(0, dec.cn);',
+          '  const flips = dec.u16 ? new Uint16Array(pb.buffer, pb.byteOffset + cLen, dec.fn) : pb.subarray(cLen, cLen + dec.fn);',
           '  let cPos = 0, fPos = 0;',
           '  const sequences = dec.s.map(sq => {',
           '    const grid = new Uint8Array(H * W);',
           '    let us = 0, dt = 0; const frames = [];',
+          '    const tm = sq.tm || ["T", 6, false], fkList = sq.fk || ["frame", "timestamp"], hasTs = sq.ht !== 0;',
           '    for (let i = 0; i < sq.n; i++) {',
-          '      if (i === 0) us = sq.td[0]; else if (i === 1) { dt = sq.td[1]; us += dt; } else { dt += sq.td[i]; us += dt; }',
+          '      if (hasTs) {',
+          '        if (i === 0) us = sq.td[0]; else if (i === 1) { dt = sq.td[1]; us += dt; } else { dt += sq.td[i]; us += dt; }',
+          '      }',
           '      const cnt = counts[cPos++];',
           '      for (let j = 0; j < cnt; j++) grid[flips[fPos++]] ^= 1;',
-          '      const frame = [];',
-          '      for (let r = 0; r < H; r++) frame.push(Array.from(grid.subarray(r * W, (r + 1) * W)));',
-          '      frames.push({ frame, timestamp: new Date(us / 1000).toISOString().replace("Z", "") });',
+          '      const mat = [];',
+          '      for (let r = 0; r < H; r++) mat.push(Array.from(grid.subarray(r * W, (r + 1) * W)));',
+          '      const frObj = {};',
+          '      for (const fk of fkList) {',
+          '        if (fk === "frame") frObj.frame = mat;',
+          '        else if (fk === "timestamp" && hasTs) {',
+          '          const secMs = Math.floor(us / 1000000) * 1000;',
+          '          const remUs = ((us % 1000000) + 1000000) % 1000000;',
+          '          let base = new Date(secMs).toISOString().slice(0, 19);',
+          '          if (tm[0] === " ") base = base.replace("T", " ");',
+          '          const frac = tm[1] > 0 ? ("." + String(remUs).padStart(6, "0").slice(0, tm[1])) : "";',
+          '          frObj.timestamp = base + frac + (tm[2] ? "Z" : "");',
+          '        }',
+          '      }',
+          '      frames.push(frObj);',
           '    }',
-          '    return Object.assign({}, sq.m, { frames });',
+          '    const outSq = {};',
+          '    for (const sk of (sq.sk || [...Object.keys(sq.m), "frames"])) outSq[sk] = sk === "frames" ? frames : sq.m[sk];',
+          '    return outSq;',
           '  });',
-          '  return Object.assign({}, dec.tm, { sequences });',
+          '  const wm = dec.wm || "sequences", outTop = {};',
+          '  for (const tk of (dec.tk || [...Object.keys(dec.tm), "sequences"])) {',
+          '    if (tk === "sequences" && wm === "sequences") outTop.sequences = sequences;',
+          '    else if (tk === "frames" && wm === "frames_only") outTop.frames = sequences[0].frames;',
+          '    else outTop[tk] = dec.tm[tk];',
+          '  }',
+          '  return outTop;',
+          '}',
+          '',
+          'export function decodeSpatialGridV3Text(envJson) {',
+          '  const dec = typeof envJson === "string" ? JSON.parse(envJson) : envJson;',
+          '  if (!dec || dec._fmt !== "spatial_grid_v3") return typeof envJson === "string" ? envJson : JSON.stringify(dec);',
+          '  return JSON.stringify(unpackSpatialGridV3(dec), null, dec.ind || undefined) + (dec.nl || "");',
           '}'
         ].join('\n');
         const sgMd = [
@@ -5294,13 +5372,24 @@ EOF</pre>
           idxSample = Array.from(iView.slice(0, 7)).map(idx => 'r' + Math.floor(idx / dims[1]) + 'c' + (idx % dims[1])).join(', ') + ' ...';
         } catch (e) {}
 
+        const dChk = document.getElementById('chkPassDelta');
+        const cChk = document.getElementById('chkPassColumnar');
+        const dActive = !dChk || dChk.checked;
+        const cActive = !cChk || cChk.checked;
+        const unchPct = sp.unchangedPct != null ? sp.unchangedPct : 99.1;
         lines.push(
           { band: 0, code: '{ "_fmt": "spatial_grid_v3", "seqs": ' + seqCount + ',', note: '[header | ' + dims[0] + 'x' + dims[1] + ' floor]' },
-          { band: 0, code: '  "dims": [' + dims[0] + ', ' + dims[1] + '], "frames": ' + sp.records + ',', note: '[' + (sp.records * cellsPerFrame).toLocaleString() + ' total taxels]' },
-          { band: 1, code: '  "ts_dod_us": [' + tdSample + '],', note: '[microsec 2nd-order DoD]' },
-          { band: 2, code: '  "flip_counts": [' + cntSample + '],', note: '[XOR RLE | ' + sp.sparsityPct + '% static]' },
-          { band: 2, code: '  "flip_coords": [' + idxSample + '],', note: '[only ' + sp.flipsTotal + ' taxel flips!]' },
-          { band: 3, code: '  "verify": "SHA-256 bit-exact restore"', note: '[restores indent + metadata]' },
+          { band: 0, code: '  "dims": [' + dims[0] + ', ' + dims[1] + '], "frames": ' + sp.records + ',', note: '[' + (sp.records * cellsPerFrame).toLocaleString() + ' readings | ' + sp.sparsityPct + '% empty]' },
+          dActive
+            ? { band: 1, code: '  "ts_dod_us": [' + tdSample + '],', note: '[microsec 2nd-order DoD]' }
+            : { band: 1, code: '  "timestamps": ["2024-12-06T...", ...],', note: '[raw ISO strings | DoD off]' },
+          cActive
+            ? { band: 2, code: '  "flip_counts": [' + cntSample + '],', note: '[XOR RLE | ' + unchPct + '% unchanged]' }
+            : { band: 2, code: '  "frames_2d": [[[0,0,...]], ...],', note: '[full 2D matrices | XOR off]' },
+          cActive
+            ? { band: 2, code: '  "flip_coords": [' + idxSample + '],', note: '[only ' + sp.flipsTotal + ' taxel flips!]' }
+            : { band: 2, code: '  "raw_cells": ' + (sp.records * cellsPerFrame) + ',', note: '[un-XORed taxel grid]' },
+          { band: 3, code: '  "verify": "SHA-256 bit-exact restore"', note: '[restores key order + indent]' },
           { band: -1, code: '}', note: '' },
           { band: -1, code: '', note: '' },
           { band: 0, code: '// --- ACTIVE ' + (state.activeTier === 2 ? 'SHAPED' : (state.activeTier === 1 ? 'MINIFIED TIER-1' : 'RAW 2D')) + ' WIRE STREAM ---', note: '[' + (a ? a.bytes.length.toLocaleString() : 0) + ' B]' }
@@ -5572,9 +5661,11 @@ EOF</pre>
             ctx.textAlign = 'left';
             ctx.fillText(rows + 'x' + cols + ' Floor Footstep Flip-XOR Map', 4, 10);
 
+            let zeroTiles = 0;
             for (let r = 0; r < rows; r++) {
               for (let c = 0; c < cols; c++) {
                 const flips = flipGrid[r * cols + c];
+                if (flips === 0) zeroTiles++;
                 let fill = '#f1f5f9';
                 if (flips >= 6) fill = '#fda4af';
                 else if (flips >= 3) fill = '#fde68a';
@@ -5583,9 +5674,10 @@ EOF</pre>
                 ctx.fillRect(padX + c * cw + 0.7, padT + r * ch + 0.7, Math.max(2, cw - 1.4), Math.max(2, ch - 1.4));
               }
             }
+            const totalTiles = rows * cols;
             ctx.fillStyle = '#64748b';
-            ctx.font = '8.5px monospace';
-            ctx.fillText('grey=0 flips (' + b.schemaPlan.sparsityPct + '%)  mint=1-2  amber/rose=footsteps', padX, h - 2);
+            ctx.font = '8px sans-serif';
+            ctx.fillText('grey: 0 flips (' + zeroTiles + '/' + totalTiles + ') · mint: 1-2 · warm: 3+', padX, h - 2, Math.max(60, w - padX * 2));
           } else {
             const cols = 15, rows = 10;
             const padX = 6, padT = 16, padB = 12;
@@ -5892,8 +5984,9 @@ EOF</pre>
       if (b.fmt === 'spatial_grid') {
         const dims = sp.gridDims || [15, 12];
         const totalTaxels = (sp.records || 1) * dims[0] * dims[1];
+        const unchPct = sp.unchangedPct != null ? sp.unchangedPct : ((1 - (sp.flipsTotal || 0) / Math.max(1, totalTaxels)) * 100).toFixed(1);
         document.getElementById('uvPlainMeaningBody').innerHTML =
-          'Your recording holds <strong>' + (sp.records || 0) + '</strong> <code>' + dims[0] + 'x' + dims[1] + '</code> floor frames (<strong>' + totalTaxels.toLocaleString() + '</strong> cell readings), where <strong>' + (sp.sparsityPct || 99) + '%</strong> of taxels stay unchanged between ticks (only <strong>' + (sp.flipsTotal || 0) + '</strong> taxel flips total). Pretty-printed 2D brackets made Naive Gzip spend <strong>' + gz0.toLocaleString() + ' B</strong>; XOR-ing frame-to-frame flips + microsecond timestamp deltas shrinks standard Gzip to <strong>' + gz2.toLocaleString() + ' B</strong>.';
+          'Your recording holds <strong>' + (sp.records || 0) + '</strong> <code>' + dims[0] + 'x' + dims[1] + '</code> floor frames (<strong>' + totalTaxels.toLocaleString() + '</strong> cell readings, <strong>' + (sp.sparsityPct || 99.3) + '%</strong> empty), where <strong>' + unchPct + '%</strong> of taxels stay unchanged between ticks (only <strong>' + (sp.flipsTotal || 0) + '</strong> taxel flips total). Pretty-printed 2D brackets made Naive Gzip spend <strong>' + gz0.toLocaleString() + ' B</strong>; XOR-ing frame-to-frame flips + microsecond timestamp deltas shrinks standard Gzip to <strong>' + gz2.toLocaleString() + ' B</strong>.';
         document.getElementById('uvTierChoiceTip').innerHTML =
           '<strong>Quick win:</strong> Even <code>Tier 1</code> (simply minifying JSON before Gzip, 0 client code) cuts size by <strong>-' + pct1 + '%</strong> to <code>' + gz1.toLocaleString() + ' B</code>. <code>Tier 2</code> unlocks the full <strong>-' + pct2 + '%</strong>.';
         document.getElementById('uvDeployStepsBody').innerHTML =
@@ -6500,13 +6593,54 @@ EOF</pre>
         showToast('loaded ' + s.label);
       });
 
-      // Drag-and-drop onto entire Left Dissector Pane or Minimap
-      ['gbLeftPane', 'shaperControlBox'].forEach(id => {
+      // Universal file drag-and-drop across "Upload Payload / Drop File" button, Left "Upload / Drop", Briefing button, and full window
+      const dropBtns = ['btnUploadDropTop', 'btnUploadDropLeft', 'testOwnFileHeroBtn']
+        .map(id => document.getElementById(id))
+        .filter(Boolean);
+      const setDropHighlight = (on) => {
+        dropBtns.forEach(b => b.classList.toggle('drop-target-active', on));
+      };
+      let winDragDepth = 0;
+      window.addEventListener('dragenter', (ev) => {
+        if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files')) {
+          ev.preventDefault();
+          winDragDepth++;
+          setDropHighlight(true);
+        }
+      });
+      window.addEventListener('dragover', (ev) => {
+        if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files')) {
+          ev.preventDefault();
+          ev.dataTransfer.dropEffect = 'copy';
+          setDropHighlight(true);
+        }
+      });
+      window.addEventListener('dragleave', () => {
+        winDragDepth = Math.max(0, winDragDepth - 1);
+        if (winDragDepth === 0) setDropHighlight(false);
+      });
+      window.addEventListener('drop', (ev) => {
+        winDragDepth = 0;
+        setDropHighlight(false);
+        if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          handleMultipleUserFiles(ev.dataTransfer.files);
+        }
+      });
+      ['btnUploadDropTop', 'btnUploadDropLeft', 'testOwnFileHeroBtn', 'gbTopbar', 'gbLeftPane', 'shaperControlBox'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener('dragover', ev => ev.preventDefault());
-        el.addEventListener('drop', ev => {
+        el.addEventListener('dragover', (ev) => {
           ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+          setDropHighlight(true);
+        });
+        el.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          winDragDepth = 0;
+          setDropHighlight(false);
           if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
             handleMultipleUserFiles(ev.dataTransfer.files);
           }
@@ -6558,8 +6692,54 @@ EOF</pre>
           applyTierSelection(1);
           return;
         }
+        if (gOn && cOn && dOn) {
+          applyTierSelection(2);
+          return;
+        }
+
+        // Spatial Grid per-pass ablation (Strip 2D Indent / Sparse Flip-XOR / Timestamp DoD)
+        if (b.fmt === 'spatial_grid') {
+          try {
+            const origObj = JSON.parse(b.raw);
+            const p2 = JSON.parse(b.tier2);
+            if (cOn) {
+              // Sparse Flip-XOR enabled; toggle Timestamp DoD (dOn) and Strip 2D Indent (gOn)
+              const modEnv = JSON.parse(JSON.stringify(p2));
+              if (!dOn) {
+                const origSeqs = Array.isArray(origObj.sequences) ? origObj.sequences : [{ frames: origObj.frames }];
+                modEnv.s.forEach((sq, idx) => {
+                  delete sq.td;
+                  if (origSeqs[idx] && Array.isArray(origSeqs[idx].frames)) {
+                    sq.ts = origSeqs[idx].frames.map(f => f.timestamp);
+                  }
+                });
+              }
+              state.activeTier = 2;
+              state.inputText = gOn ? JSON.stringify(modEnv) : JSON.stringify(modEnv, null, 2);
+              document.getElementById('payloadInput').value = state.inputText;
+              runFullXrayAnalysis();
+              return;
+            } else if (dOn) {
+              // Sparse Flip-XOR OFF, Timestamp DoD ON: keep 2D frames, replace ISO timestamps with microsecond DoD array
+              const modRaw = JSON.parse(b.raw);
+              const targetSeqs = Array.isArray(modRaw.sequences) ? modRaw.sequences : [{ frames: modRaw.frames }];
+              targetSeqs.forEach((sq, idx) => {
+                if (p2.s && p2.s[idx] && p2.s[idx].td) {
+                  sq.ts_dod_us = p2.s[idx].td;
+                  sq.frames.forEach(f => { delete f.timestamp; });
+                }
+              });
+              state.activeTier = 2;
+              state.inputText = gOn ? JSON.stringify(modRaw) : JSON.stringify(modRaw, null, 2);
+              document.getElementById('payloadInput').value = state.inputText;
+              runFullXrayAnalysis();
+              return;
+            }
+          } catch (e) {}
+        }
+
         if (cOn && !dOn) {
-          // Synthesize real Columnar-Without-Deltas intermediate buffer so user sees exact marginal delta impact!
+          // Synthesize real Columnar-Without-Deltas intermediate buffer for json_array and csv_ieee_v3
           try {
             const p2 = JSON.parse(b.tier2);
             if (p2 && p2.k && p2.d) {
@@ -6577,11 +6757,21 @@ EOF</pre>
               delete noDeltaEnv.fp;
               noDeltaEnv.c = colsOnly;
               state.activeTier = 2;
-              state.inputText = JSON.stringify(noDeltaEnv);
+              state.inputText = gOn ? JSON.stringify(noDeltaEnv) : JSON.stringify(noDeltaEnv, null, 2);
               document.getElementById('payloadInput').value = state.inputText;
               runFullXrayAnalysis();
               return;
             }
+          } catch (e) {}
+        }
+        if (!gOn && cOn && dOn) {
+          try {
+            const p2 = JSON.parse(b.tier2);
+            state.activeTier = 2;
+            state.inputText = JSON.stringify(p2, null, 2);
+            document.getElementById('payloadInput').value = state.inputText;
+            runFullXrayAnalysis();
+            return;
           } catch (e) {}
         }
         applyTierSelection(2);
